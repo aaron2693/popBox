@@ -158,6 +158,13 @@ struct HomeView: View {
                     if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Text("\(visibleFigures.count) matches").font(.caption)
                     }
+                    if !selectingFigures {
+                        NavigationLink {
+                            StickerImageSearch()
+                        } label: {
+                            Label("Search by Sticker", systemImage: "tag")
+                        }
+                    }
                     ForEach(collectionSections) { group in
                         Section {
                             ForEach(group.figures.map(FigureListItem.init)) { item in

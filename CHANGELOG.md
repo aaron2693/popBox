@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Sticker search shortcut
+
+- Open **Search by Sticker** directly from the Collection list.
+
 ## 2026-11-22 · Duplicate sticker preview
 
 - Saving a sticker with an existing name shows the saved reference and lets you replace it or create a separately named sticker.
