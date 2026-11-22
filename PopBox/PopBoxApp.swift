@@ -414,7 +414,21 @@ struct FigureDetail: View {
             Section("Series Logo") {
                 if let data = figure.seriesLogoData, let image = UIImage(data: data) {
                     Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 100)
-                    NavigationLink("Search for This Logo") { LogoMatches(reference: data) }
+                    NavigationLink("Search for This Logo") {
+                        LogoMatches(reference: data) { selectedLogo, series in
+                            let previousLogo = figure.seriesLogoData
+                            let previousSeries = figure.saga
+                            figure.seriesLogoData = selectedLogo
+                            if let series { figure.saga = series }
+                            do {
+                                try context.save()
+                            } catch {
+                                figure.seriesLogoData = previousLogo
+                                figure.saga = previousSeries
+                                self.error = error.localizedDescription
+                            }
+                        }
+                    }
                 }
                 Button("Crop Logo from Photo") { editingLogo = true }.disabled(figure.photoData == nil)
             }

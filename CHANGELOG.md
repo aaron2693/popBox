@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Choose a saved series logo
+
+- In **Search for This Logo**, select an existing logo for a new or saved figure. Similar logos appear first, and the rest of the collection stays available when visual matching misses a logo.
+
 ## 2026-11-22 · Series logo status
 
 - After taking a front photo, **Series Logo** shows whether the logo is already in the collection or will be added when the figure is saved.

@@ -120,7 +120,13 @@ struct FigureForm: View {
                                     Label("New logo. It will be added when you save.", systemImage: "plus.circle")
                                         .foregroundStyle(.secondary)
                                 }
-                                NavigationLink("Search for This Logo") { LogoMatches(reference: data) }
+                                NavigationLink("Search for This Logo") {
+                                    LogoMatches(reference: data) { selectedLogo, series in
+                                        seriesLogo = selectedLogo
+                                        logoWasAdjusted = true
+                                        if let series { draft.saga = series }
+                                    }
+                                }
                             }
                             Button("Adjust Logo Crop") { editingLogo = true }.disabled(photo == nil)
                             Text("Review the suggested crop before saving.").font(.caption)

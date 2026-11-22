@@ -199,15 +199,23 @@ private struct LogoGroupLink: View {
         NavigationLink {
             LogoGroupFigures(id: group.id, title: group.title, names: names)
         } label: {
-            HStack {
-                if let data = group.samples.first, let image = UIImage(data: data) {
-                    Image(uiImage: image).resizable().scaledToFit().frame(width: 90, height: 60)
-                }
-                VStack(alignment: .leading) {
-                    Text(group.title)
-                    Text(group.figures.count == 1 ? "1 figure" : "\(group.figures.count) figures")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
+            LogoGroupLabel(group: group)
+        }
+    }
+}
+
+private struct LogoGroupLabel: View {
+    let group: LogoGroup
+
+    var body: some View {
+        HStack {
+            if let data = group.samples.first, let image = UIImage(data: data) {
+                Image(uiImage: image).resizable().scaledToFit().frame(width: 90, height: 60)
+            }
+            VStack(alignment: .leading) {
+                Text(group.title)
+                Text(group.figures.count == 1 ? "1 figure" : "\(group.figures.count) figures")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -291,26 +299,47 @@ struct LogoLibrary: View {
 
 struct LogoMatches: View {
     let reference: Data
+    var onSelect: ((Data, String?) -> Void)? = nil
+    @Environment(\.dismiss) private var dismiss
     @Query private var figures: [Figure]
     @State private var names: [Data: String] = [:]
     @State private var rankedIDs: [LogoGroupID] = []
     @State private var loading = true
     @State private var failed = false
+
     var body: some View {
         List {
             if let image = UIImage(data: reference) {
                 Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 100)
             }
-            Text("Series ranked by visual similarity.").font(.caption)
+            Text(onSelect == nil ? "Series ranked by visual similarity." : "Choose an existing logo to use for this figure.")
+                .font(.caption)
             if loading { ProgressView("Comparing Logos…") }
-            if failed { Text("Couldn't compare the images. Try again.") }
+            if failed && onSelect == nil { Text("Couldn't compare the images. Try again.") }
             let groups = LogoGroup.make(from: figures, names: names)
-            ForEach(rankedIDs, id: \.self) { id in
-                if let group = groups.first(where: { $0.id == id }) {
-                    LogoGroupLink(group: group, names: names)
+            if let onSelect {
+                let ranked = rankedIDs.compactMap { id in groups.first { $0.id == id } }
+                let rankedSet = Set(rankedIDs)
+                let remaining = groups.filter { !rankedSet.contains($0.id) }
+                if !ranked.isEmpty {
+                    Section("Similar Logos") {
+                        ForEach(ranked) { group in selectButton(group, onSelect: onSelect) }
+                    }
                 }
+                if !remaining.isEmpty {
+                    Section(ranked.isEmpty ? "Collection Logos" : "Other Collection Logos") {
+                        ForEach(remaining) { group in selectButton(group, onSelect: onSelect) }
+                    }
+                }
+                if groups.isEmpty { Text("No saved logos yet.") }
+            } else {
+                ForEach(rankedIDs, id: \.self) { id in
+                    if let group = groups.first(where: { $0.id == id }) {
+                        LogoGroupLink(group: group, names: names)
+                    }
+                }
+                if !loading && !failed && rankedIDs.isEmpty { Text("No logos to compare yet.") }
             }
-            if !loading && !failed && rankedIDs.isEmpty { Text("No logos to compare yet.") }
         }.popScreen().navigationTitle("Logo Search Results")
             .task(id: LogoGroup.samples(in: figures)) {
                 let recognized = await SeriesLogo.recognizedNames(in: LogoGroup.samples(in: figures))
@@ -337,5 +366,17 @@ struct LogoMatches: View {
                 rankedIDs = (scores ?? []).prefix(20).map(\.0)
                 loading = false
             }
+    }
+
+    private func selectButton(_ group: LogoGroup, onSelect: @escaping (Data, String?) -> Void) -> some View {
+        Button {
+            guard let logo = group.samples.first else { return }
+            let series: String?
+            if case .saga = group.id { series = group.title } else { series = nil }
+            onSelect(logo, series)
+            dismiss()
+        } label: {
+            LogoGroupLabel(group: group)
+        }
     }
 }
