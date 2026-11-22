@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Adjustable logo crop
+
+- On **Crop Logo**, drag the four-arrow icon to move the crop frame and drag its sides or corners to resize it. The position and size sliders stay in sync with the frame and can also be adjusted manually.
+
 ## 2026-11-22 · Manual catalog search
 
 - Choose **Search Manually** from the official-photo confirmation to enter a new Funko.com search. Open a product from the results to review its official photo and confirm it before saving.

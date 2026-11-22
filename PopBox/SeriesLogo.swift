@@ -53,14 +53,28 @@ struct LogoCropEditor: View {
     let data: Data
     let onSave: (Data) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var x = 0.25
-    @State private var y = 0.03
-    @State private var width = 0.52
-    @State private var height = 0.22
+    @State private var x = SeriesLogo.suggested.minX
+    @State private var y = SeriesLogo.suggested.minY
+    @State private var width = SeriesLogo.suggested.width
+    @State private var height = SeriesLogo.suggested.height
+    @State private var preview: UIImage?
     @State private var error: String?
     private var rect: CGRect {
         CGRect(x: min(x, 1-width), y: min(y, 1-height), width: width, height: height)
     }
+    private var guideBinding: Binding<CGRect?> {
+        Binding(
+            get: { rect },
+            set: { updated in
+                guard let updated else { return }
+                x = updated.minX
+                y = updated.minY
+                width = updated.width
+                height = updated.height
+            }
+        )
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -69,21 +83,36 @@ struct LogoCropEditor: View {
                         Image(uiImage: image).resizable().scaledToFit()
                             .overlay {
                                 GeometryReader { geometry in
-                                    Rectangle().stroke(PopTheme.mint, lineWidth: 3)
-                                        .frame(width: geometry.size.width * rect.width, height: geometry.size.height * rect.height)
-                                        .position(x: geometry.size.width * rect.midX, y: geometry.size.height * rect.midY)
+                                    CameraGuide(viewport: geometry.size, normalizedGuide: guideBinding,
+                                                initialGuide: SeriesLogo.suggested, minimumSide: 24)
                                 }
                             }
                     }
                     Text("Fit the frame around the series logo.").font(.subheadline)
                     VStack(alignment: .leading) {
-                        Text("Horizontal"); Slider(value: $x, in: 0...0.95).accessibilityLabel("Horizontal")
-                        Text("Vertical"); Slider(value: $y, in: 0...0.95).accessibilityLabel("Vertical")
-                        Text("Width"); Slider(value: $width, in: 0.05...1).accessibilityLabel("Width")
-                        Text("Height"); Slider(value: $height, in: 0.05...1).accessibilityLabel("Height")
+                        Text("Horizontal")
+                        Slider(value: $x, in: 0...max(0.001, 1 - width))
+                            .disabled(width == 1)
+                            .accessibilityLabel("Horizontal")
+                        Text("Vertical")
+                        Slider(value: $y, in: 0...max(0.001, 1 - height))
+                            .disabled(height == 1)
+                            .accessibilityLabel("Vertical")
+                        Text("Width")
+                        Slider(value: Binding(get: { width }, set: {
+                            width = $0
+                            x = min(x, 1 - width)
+                        }), in: 0.01...1)
+                        .accessibilityLabel("Width")
+                        Text("Height")
+                        Slider(value: Binding(get: { height }, set: {
+                            height = $0
+                            y = min(y, 1 - height)
+                        }), in: 0.01...1)
+                        .accessibilityLabel("Height")
                     }
-                    if let preview = SeriesLogo.crop(data, rect: rect), let image = UIImage(data: preview) {
-                        Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 100)
+                    if let preview {
+                        Image(uiImage: preview).resizable().scaledToFit().frame(maxHeight: 100)
                     }
                     Button("Save Logo") {
                         guard let cropped = SeriesLogo.crop(data, rect: rect) else {
@@ -97,6 +126,11 @@ struct LogoCropEditor: View {
                 }.padding()
             }.popScreen().navigationTitle("Crop Logo")
                 .toolbar { Button("Cancel") { dismiss() } }
+                .task(id: rect) {
+                    let selection = rect
+                    do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+                    preview = SeriesLogo.crop(data, rect: selection).flatMap { UIImage(data: $0) }
+                }
         }
     }
 }

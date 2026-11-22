@@ -63,7 +63,7 @@ struct CameraGuide: View {
                 Circle()
                     .fill(PopTheme.mint)
                     .frame(width: 12, height: 12)
-                    .frame(width: 44, height: 44)
+                    .frame(width: min(44, guide.width / 2), height: min(44, guide.height / 2))
                     .contentShape(Rectangle())
                     .position(x: guide.minX + guide.width * handle.x,
                               y: guide.minY + guide.height * handle.y)
@@ -102,7 +102,7 @@ struct CameraGuide: View {
     }
 
     private func dragGesture(from guide: CGRect, handle: UnitPoint? = nil) -> some Gesture {
-        DragGesture(coordinateSpace: .named("cameraGuide"))
+        DragGesture(minimumDistance: 0, coordinateSpace: .named("cameraGuide"))
             .onChanged { value in
                 guard viewport.width > 0, viewport.height > 0 else { return }
                 let start = dragStart ?? guide
@@ -119,8 +119,8 @@ struct CameraGuide: View {
     }
 
     private func resize(_ start: CGRect, at handle: UnitPoint, by offset: CGSize) {
-        let minWidth = min(minimumSide, viewport.width)
-        let minHeight = min(minimumSide, viewport.height)
+        let minWidth = min(minimumSide, start.width)
+        let minHeight = min(minimumSide, start.height)
         var left = start.minX
         var right = start.maxX
         var top = start.minY
