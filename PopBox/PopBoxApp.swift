@@ -51,10 +51,15 @@ import SwiftData
 
 struct HomeView: View {
     let onCollections: () -> Void
+    @Environment(\.modelContext) private var context
     @Query(sort: \StorageBox.name) private var boxes: [StorageBox]
     @Query(sort: \Figure.name) private var figures: [Figure]
     @State private var query = ""
     @State private var collectionOrder = CollectionOrder.byBox
+    @State private var selectingFigures = false
+    @State private var selectedFigureIDs: Set<PersistentIdentifier> = []
+    @State private var confirmingFigureDeletion = false
+    @State private var figureDeletionError: String?
     @State private var newBox = false
     @State private var selectingBoxes = false
     @State private var selectedBoxForDeletion: StorageBox?
@@ -152,7 +157,9 @@ struct HomeView: View {
                 List {
                     ForEach(collectionSections) { group in
                         Section {
-                            ForEach(group.figures.map(FigureListItem.init)) { $0.listLink.listRowBackground(PopTheme.card) }
+                            ForEach(group.figures.map(FigureListItem.init)) { item in
+                                collectionRow(item).listRowBackground(PopTheme.card)
+                            }
                         } header: {
                             HStack {
                                 Label(group.title, systemImage: "shippingbox").font(.headline)
@@ -175,20 +182,56 @@ struct HomeView: View {
                     }
                     .navigationTitle("Collection")
                     .searchable(text: $query, prompt: "Character, Series, Number, or Variant")
-                    .toolbar {
-                        ToolbarItem(placement: .topBarLeading) { collectionsButton }
-                        ToolbarItem(placement: .topBarLeading) { NavigationLink("Search by Logo", destination: LogoLibrary()) }
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Menu {
-                                Picker("Collection Order", selection: $collectionOrder) {
-                                    Text("Box Name").tag(CollectionOrder.byBox)
-                                    Text("Newest Scans First").tag(CollectionOrder.newestScans)
+                    .safeAreaInset(edge: .bottom) {
+                        if selectingFigures {
+                            HStack {
+                                Text("\(selectedFigures.count) selected")
+                                Spacer()
+                                Button("Delete Selected", systemImage: "trash", role: .destructive) {
+                                    confirmingFigureDeletion = true
                                 }
-                            } label: {
-                                Label("Sort Collection", systemImage: "arrow.up.arrow.down")
+                                .disabled(selectedFigures.isEmpty)
                             }
+                            .padding()
+                            .background(.bar)
                         }
-                        ToolbarItem(placement: .topBarTrailing) { Button("Add Funko", systemImage: "plus") { newFigure = true } }
+                    }
+                    .confirmationDialog("Delete Selected Funkos?", isPresented: $confirmingFigureDeletion, titleVisibility: .visible) {
+                        Button("Delete \(selectedFigures.count) Funkos", role: .destructive, action: deleteSelectedFigures)
+                        Button("Cancel", role: .cancel) {}
+                    }
+                    .alert("Couldn't Delete Selected Funkos", isPresented: Binding(
+                        get: { figureDeletionError != nil },
+                        set: { if !$0 { figureDeletionError = nil } }
+                    )) {
+                        Button("OK", role: .cancel) {}
+                    } message: {
+                        Text(figureDeletionError ?? "")
+                    }
+                    .toolbar {
+                        if selectingFigures {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button("Cancel", action: finishFigureSelection)
+                            }
+                        } else {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button("Select", systemImage: "checkmark.circle") { selectingFigures = true }
+                                    .disabled(figures.isEmpty)
+                            }
+                            ToolbarItem(placement: .topBarLeading) { collectionsButton }
+                            ToolbarItem(placement: .topBarLeading) { NavigationLink("Search by Logo", destination: LogoLibrary()) }
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Menu {
+                                    Picker("Collection Order", selection: $collectionOrder) {
+                                        Text("Box Name").tag(CollectionOrder.byBox)
+                                        Text("Newest Scans First").tag(CollectionOrder.newestScans)
+                                    }
+                                } label: {
+                                    Label("Sort Collection", systemImage: "arrow.up.arrow.down")
+                                }
+                            }
+                            ToolbarItem(placement: .topBarTrailing) { Button("Add Funko", systemImage: "plus") { newFigure = true } }
+                        }
                     }
             }.tabItem { Label("Collection", systemImage: "square.stack.3d.up") }
         }
@@ -199,6 +242,50 @@ struct HomeView: View {
         }
         .sheet(isPresented: $newBox) { BoxForm() }
         .sheet(isPresented: $newFigure) { FigureForm() }
+    }
+
+    private var selectedFigures: [Figure] {
+        figures.filter { $0.modelContext != nil && !$0.isDeleted && selectedFigureIDs.contains($0.persistentModelID) }
+    }
+
+    @ViewBuilder private func collectionRow(_ item: FigureListItem) -> some View {
+        if selectingFigures {
+            let selected = selectedFigureIDs.contains(item.id)
+            Button {
+                if selected { selectedFigureIDs.remove(item.id) } else { selectedFigureIDs.insert(item.id) }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(selected ? PopTheme.mint : Color.secondary)
+                        .accessibilityHidden(true)
+                    FigureRow(figure: item)
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+        } else {
+            item.listLink
+        }
+    }
+
+    private func finishFigureSelection() {
+        selectedFigureIDs.removeAll()
+        selectingFigures = false
+    }
+
+    private func deleteSelectedFigures() {
+        let targets = selectedFigures
+        guard !targets.isEmpty else { return }
+        for figure in targets { context.delete(figure) }
+        do {
+            try context.save()
+            finishFigureSelection()
+        } catch {
+            context.rollback()
+            figureDeletionError = error.localizedDescription
+        }
     }
 }
 

@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Bulk figure deletion
+
+- In **Collection**, choose **Select** to select figures across boxes, then confirm **Delete Selected** to remove them together.
+
 ## 2026-11-22 · Separate box actions
 
 - **Select** and **New** on the Boxes screen have distinct icons and independent tap areas, so a tap only opens the intended action.
