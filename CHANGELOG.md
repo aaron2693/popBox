@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Smoother intro motion
+
+- Added four illustrated in-between poses to the Frieren intro and rendered the clip at 30 fps for smoother hand and box movements.
+
 ## 2026-11-22 · Shorter logo hold
 
 - Start the intro video one second after the PopBox logo appears.
