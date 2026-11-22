@@ -38,6 +38,8 @@ struct FigureForm: View {
     @State private var frontOnly = false
     @State private var variantsOnly = false
     @State private var lookingUp = false
+    @State private var reviewedStickerCount = 0
+    @State private var confirmedStickerCount = 0
     @State private var stickerSampleCandidate: StickerCandidate?
     @State private var addingStickerSample = false
     @State private var selectingStickerFromPhoto = false
@@ -79,9 +81,24 @@ struct FigureForm: View {
                         ProgressView("Consultando los detalles del código…")
                     }
                     if hasDraft {
-                        if let seal = draft.tags.intersection(PackageRecognition.editionSealTags).sorted().first {
-                            Label("\(seal) detectado", systemImage: "checkmark.seal.fill")
-                                .foregroundStyle(PopTheme.mint)
+                        if photo != nil || !draft.stickerCandidates.isEmpty || reviewedStickerCount > 0 {
+                            Section("Revisión de stickers") {
+                                let detected = reviewedStickerCount + draft.stickerCandidates.count
+                                Text(detected == 1 ? "1 sticker detectado" : "\(detected) stickers detectados")
+                                    .font(.headline)
+                                    .accessibilityAddTraits(.updatesFrequently)
+                                if let candidate = draft.stickerCandidates.first {
+                                    Text("Revisando \(reviewedStickerCount + 1) de \(detected)")
+                                        .font(.subheadline).foregroundStyle(.secondary)
+                                    stickerReviewRow(candidate)
+                                        .id(candidate.id)
+                                } else if detected > 0 {
+                                    Text(confirmedStickerCount == 1
+                                         ? "1 sticker confirmado"
+                                         : "\(confirmedStickerCount) stickers confirmados")
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
                         }
                         Button("Leer sello Chase / Glow de cerca", systemImage: "viewfinder") {
                             variantsOnly = true
@@ -110,21 +127,10 @@ struct FigureForm: View {
                             TextField("Serie o saga", text: $draft.saga)
                             TextField("Número", text: $draft.number)
                             TextField("Año", text: $draft.year).keyboardType(.numberPad)
-                            Picker("Tamaño", selection: $draft.size) {
-                                ForEach(["Por confirmar", "Estándar", "Plus", "6 pulgadas", "10 pulgadas", "18 pulgadas", "Multipack", "Otro"], id: \.self) { Text($0) }
-                            }
+                            FigureSizePicker(size: $draft.size)
                         }
                         Section("Variantes y stickers") {
                             NavigationLink("Catálogo de stickers") { StickerReferenceGallery() }
-                            if !draft.stickerCandidates.isEmpty {
-                                Text("\(draft.stickerCandidates.count) stickers por revisar")
-                                    .font(.headline)
-                                Text("Confirma, corrige o descarta cada sugerencia para guardar el Funko.")
-                                    .font(.caption).foregroundStyle(.secondary)
-                                ForEach(draft.stickerCandidates) { candidate in
-                                    stickerReviewRow(candidate)
-                                }
-                            }
                             if photo != nil {
                                 Button("Señalar otro en la foto", systemImage: "crop") {
                                     selectingStickerFromPhoto = true
@@ -254,6 +260,8 @@ struct FigureForm: View {
                         draft.tags.formUnion(result.tags)
                         seriesLogo = existingSeriesLogo ?? SeriesLogo.crop(data)
                         draft.stickerDetails = result.stickerDetails
+                        reviewedStickerCount = 0
+                        confirmedStickerCount = 0
                         draft.stickerCandidates = result.stickerCandidates
                         scanning = false
                         return
@@ -302,8 +310,13 @@ struct FigureForm: View {
     }
 
     private func resolveSticker(_ candidate: StickerCandidate, as label: String?) {
-        if let label { draft.tags.insert(label) }
-        draft.stickerCandidates.removeAll { $0.id == candidate.id }
+        guard draft.stickerCandidates.first?.id == candidate.id else { return }
+        if let label {
+            draft.tags.insert(label)
+            confirmedStickerCount += 1
+        }
+        reviewedStickerCount += 1
+        draft.stickerCandidates.removeFirst()
     }
 
     @MainActor private func lookupBarcode() async {
@@ -333,7 +346,7 @@ struct FigureForm: View {
         frontOnly = true
         await openCamera()
     }
-    private func resetDraft() { logoWasAdjusted = false; seriesLogo = nil; variantsOnly = false; barcodeDetails = ""; frontOnly = false; draft = PackageRecognition(); photo = nil; stickerText = ""; barcode = ""; catalogURL = "" }
+    private func resetDraft() { logoWasAdjusted = false; seriesLogo = nil; variantsOnly = false; barcodeDetails = ""; frontOnly = false; draft = PackageRecognition(); reviewedStickerCount = 0; confirmedStickerCount = 0; photo = nil; stickerText = ""; barcode = ""; catalogURL = "" }
     private func finish() { if hasDraft { finishing = true } else { completed = true } }
     private var existingSeriesLogo: Data? {
         let key = SeriesLogo.sagaIdentity(draft.saga)
@@ -731,5 +744,31 @@ struct LivePackageScanner: UIViewControllerRepresentable {
         func dataScanner(_ scanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) { update(allItems) }
         func dataScanner(_ scanner: DataScannerViewController, didUpdate updatedItems: [RecognizedItem], allItems: [RecognizedItem]) { update(allItems) }
         func dataScanner(_ scanner: DataScannerViewController, didRemove removedItems: [RecognizedItem], allItems: [RecognizedItem]) { update(allItems) }
+    }
+}
+
+
+struct FigureSizePicker: View {
+    @Binding var size: String
+    private static let sizes = ["Por confirmar", "Estándar", "Plus", "6 pulgadas",
+                                "10 pulgadas", "18 pulgadas", "Multipack", "Otro"]
+
+    private var standardSize: Binding<String> {
+        Binding(
+            get: { Self.sizes.contains(size) ? size : "Otro" },
+            set: { size = $0 }
+        )
+    }
+
+    var body: some View {
+        Picker("Tamaño o formato", selection: standardSize) {
+            ForEach(Self.sizes, id: \.self) { Text($0) }
+        }
+        if standardSize.wrappedValue == "Otro" {
+            TextField("Tamaño personalizado", text: Binding(
+                get: { size == "Otro" ? "" : size },
+                set: { size = $0.isEmpty ? "Otro" : $0 }
+            ))
+        }
     }
 }

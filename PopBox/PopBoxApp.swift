@@ -401,7 +401,7 @@ struct FigureDetail: View {
                 TextField("Nombre", text: $figure.name)
                 TextField("Saga", text: $figure.saga)
                 TextField("Número", text: $figure.number)
-                TextField("Tamaño o formato", text: $figure.size)
+                FigureSizePicker(size: $figure.size)
                 TextField("Año", text: Binding(get: { figure.year ?? "" }, set: { figure.year = $0 }))
                     .keyboardType(.numberPad)
                 Button("Tomar foto frontal") { variantsOnly = false; takingPhoto = true }
