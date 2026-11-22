@@ -31,39 +31,39 @@ struct ExcelExportView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Tu inventario") {
-                    Text("\(boxes.count) cajas · \(figures.count) Funkos")
-                    Text("Incluye cajas vacías y Funkos sin caja.")
+                Section("Your Inventory") {
+                    Text("\(boxes.count) boxes · \(figures.count) Funkos")
+                    Text("Includes empty boxes and figures without a box.")
                 }
-                Section("Contenido del Excel") {
-                    Text("Cajas: nombre, saga, ubicación y cantidad.")
-                    Text("Funkos: caja, saga, número, nombre, tamaño, año, etiquetas y casilla Chase.")
-                    Text("Puedes completar el año al registrar o editar una figura. Los años sin registrar se exportan vacíos.")
+                Section("Spreadsheet Contents") {
+                    Text("Boxes: name, series, location, and count.")
+                    Text("Figures: box, series, number, name, size, year, tags, and a Chase checkbox.")
+                    Text("Enter the year when adding or editing a figure. Missing years are exported as blank cells.")
                         .font(.caption).foregroundStyle(.secondary)
-                    Text("La casilla Chase requiere una versión reciente de Excel. Otros lectores pueden mostrar VERDADERO o FALSO.")
+                    Text("The Chase checkbox requires a recent version of Excel. Other spreadsheet apps may show TRUE or FALSE.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Button("Generar y guardar Excel", systemImage: "square.and.arrow.up") {
+                Button("Create and Save Excel File", systemImage: "square.and.arrow.up") {
                     Task { await prepareExport() }
                 }.buttonStyle(PopButtonStyle()).listRowBackground(Color.clear)
                     .disabled(preparing || showingExporter)
-                if preparing { ProgressView("Generando Excel…") }
-                if saved { Label("Excel guardado", systemImage: "checkmark.circle.fill").foregroundStyle(PopTheme.mint) }
+                if preparing { ProgressView("Creating Spreadsheet…") }
+                if saved { Label("Spreadsheet Saved", systemImage: "checkmark.circle.fill").foregroundStyle(PopTheme.mint) }
                 if let error { Text(error).foregroundStyle(.red) }
             }
             .popScreen()
-            .navigationTitle("Exportar a Excel")
-            .toolbar { Button("Cerrar") { dismiss() }.disabled(preparing || showingExporter) }
+            .navigationTitle("Export to Excel")
+            .toolbar { Button("Close") { dismiss() }.disabled(preparing || showingExporter) }
             .interactiveDismissDisabled(preparing || showingExporter)
             .fileExporter(
                 isPresented: $showingExporter,
                 document: document,
                 contentType: InventoryExcelDocument.readableContentTypes[0],
-                defaultFilename: "PopBox-Inventario"
+                defaultFilename: "PopBox-Inventory"
             ) { result in
                 switch result {
                 case .success: saved = true
-                case .failure(let failure): error = "No se pudo guardar el Excel. \(failure.localizedDescription)"
+                case .failure(let failure): error = "Couldn't save the spreadsheet. \(failure.localizedDescription)"
                 }
             }
         }
@@ -84,7 +84,7 @@ struct ExcelExportView: View {
             },
             figures: liveFigures.map {
                 .init(boxKey: $0.box.flatMap { boxKeys[$0.persistentModelID] },
-                      number: $0.number, name: $0.name, saga: $0.saga, size: $0.size,
+                      number: $0.number, name: $0.name, saga: $0.saga, size: FigureSize.displayName($0.size),
                       year: $0.year ?? "", tags: $0.tags.sorted())
             }
         )
@@ -93,7 +93,7 @@ struct ExcelExportView: View {
             document = InventoryExcelDocument(data: data)
             showingExporter = true
         } catch {
-            self.error = "No se pudo generar el Excel. \(error.localizedDescription)"
+            self.error = "Couldn't create the spreadsheet. \(error.localizedDescription)"
         }
         preparing = false
     }

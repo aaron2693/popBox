@@ -11,11 +11,16 @@ enum CameraFraming {
                       width: width, height: height)
     }
 
+    static func guide(in viewport: CGSize, normalized: CGRect?) -> CGRect {
+        guard let normalized else { return guide(in: viewport) }
+        return CGRect(x: normalized.minX * viewport.width, y: normalized.minY * viewport.height,
+                      width: normalized.width * viewport.width, height: normalized.height * viewport.height)
+    }
+
     /// Map the guide through the same centered aspect-fill transform used by the preview.
-    static func crop(in extent: CGRect, viewport: CGSize) -> CGRect {
+    static func crop(in extent: CGRect, viewport: CGSize, guide: CGRect) -> CGRect {
         guard viewport.width > 0, viewport.height > 0, extent.width > 0, extent.height > 0 else { return .null }
         let scale = max(viewport.width / extent.width, viewport.height / extent.height)
-        let guide = guide(in: viewport)
         let marginX = (extent.width * scale - viewport.width) / 2
         let marginY = (extent.height * scale - viewport.height) / 2
         // SwiftUI starts at the top; Core Image starts at the bottom.
@@ -26,8 +31,109 @@ enum CameraFraming {
     }
 }
 
+struct CameraGuide: View {
+    let viewport: CGSize
+    @Binding var normalizedGuide: CGRect?
+    var initialGuide: CGRect? = nil
+    var minimumSide: CGFloat = 100
+    @State private var dragStart: CGRect?
+    @State private var showHint = true
+    private let handlePositions: [UnitPoint] = [
+        .topLeading, .top, .topTrailing, .leading, .trailing,
+        .bottomLeading, .bottom, .bottomTrailing
+    ]
+
+    var body: some View {
+        let guide = CameraFraming.guide(in: viewport, normalized: normalizedGuide ?? initialGuide)
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(PopTheme.mint, lineWidth: 3)
+                .frame(width: guide.width, height: guide.height)
+                .position(x: guide.midX, y: guide.midY)
+                .allowsHitTesting(false)
+            ForEach(handlePositions.indices, id: \.self) { index in
+                let handle = handlePositions[index]
+                Circle()
+                    .fill(PopTheme.mint)
+                    .frame(width: 12, height: 12)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                    .position(x: guide.minX + guide.width * handle.x,
+                              y: guide.minY + guide.height * handle.y)
+                    .gesture(dragGesture(from: guide, handle: handle))
+            }
+            Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.black)
+                .frame(width: 28, height: 28)
+                .background(PopTheme.mint, in: Circle())
+                .frame(width: 44, height: 36)
+                .contentShape(Rectangle())
+                .position(x: min(max(guide.midX, 22), viewport.width - 22),
+                          y: guide.minY >= 46 ? guide.minY - 24 : guide.minY + 24)
+                .gesture(dragGesture(from: guide))
+        }
+        .frame(width: viewport.width, height: viewport.height)
+        .coordinateSpace(name: "cameraGuide")
+        .accessibilityHidden(true)
+        .overlay(alignment: .top) {
+            if showHint {
+                Text("Drag the arrow icon to move the frame. Drag the sides or corners to resize it.")
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                    .padding(12)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .padding(8)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
+        .task {
+            do { try await Task.sleep(for: .seconds(4)) } catch { return }
+            withAnimation(.easeOut) { showHint = false }
+        }
+    }
+
+    private func dragGesture(from guide: CGRect, handle: UnitPoint? = nil) -> some Gesture {
+        DragGesture(coordinateSpace: .named("cameraGuide"))
+            .onChanged { value in
+                guard viewport.width > 0, viewport.height > 0 else { return }
+                let start = dragStart ?? guide
+                dragStart = start
+                if let handle {
+                    resize(start, at: handle, by: value.translation)
+                } else {
+                    let x = min(max(0, start.minX + value.translation.width), max(0, viewport.width - start.width))
+                    let y = min(max(0, start.minY + value.translation.height), max(0, viewport.height - start.height))
+                    updateGuide(CGRect(x: x, y: y, width: start.width, height: start.height))
+                }
+            }
+            .onEnded { _ in dragStart = nil }
+    }
+
+    private func resize(_ start: CGRect, at handle: UnitPoint, by offset: CGSize) {
+        let minWidth = min(minimumSide, viewport.width)
+        let minHeight = min(minimumSide, viewport.height)
+        var left = start.minX
+        var right = start.maxX
+        var top = start.minY
+        var bottom = start.maxY
+        if handle.x == 0 { left = max(0, min(right - minWidth, left + offset.width)) }
+        if handle.x == 1 { right = min(viewport.width, max(left + minWidth, right + offset.width)) }
+        if handle.y == 0 { top = max(0, min(bottom - minHeight, top + offset.height)) }
+        if handle.y == 1 { bottom = min(viewport.height, max(top + minHeight, bottom + offset.height)) }
+        updateGuide(CGRect(x: left, y: top, width: right - left, height: bottom - top))
+    }
+
+    private func updateGuide(_ rect: CGRect) {
+        normalizedGuide = CGRect(x: rect.minX / viewport.width, y: rect.minY / viewport.height,
+                                 width: rect.width / viewport.width, height: rect.height / viewport.height)
+    }
+}
+
 struct FrontPhotoCamera: UIViewControllerRepresentable {
     let request: Int
+    let normalizedGuide: CGRect?
     var onImage: (UIImage) -> Void
     var onError: () -> Void
 
@@ -38,7 +144,7 @@ struct FrontPhotoCamera: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: CameraViewController, context: Context) {
         controller.onImage = onImage
         controller.onError = onError
-        controller.capture(request: request)
+        controller.capture(request: request, normalizedGuide: normalizedGuide)
     }
 
     static func dismantleUIViewController(_ controller: CameraViewController, coordinator: ()) {
@@ -93,13 +199,15 @@ final class CameraViewController: UIViewController {
         }
     }
 
-    func capture(request: Int) {
+    func capture(request: Int, normalizedGuide: CGRect?) {
         guard request != lastRequest else { return }
         lastRequest = request
         guard viewIfLoaded?.window != nil else { return }
         let angle = rotationAngle
         updatePreviewRotation()
-        capture.takeFrame(viewport: view.bounds.size, angle: angle) { [weak self] image in
+        let viewport = view.bounds.size
+        let guide = CameraFraming.guide(in: viewport, normalized: normalizedGuide)
+        capture.takeFrame(viewport: viewport, guide: guide, angle: angle) { [weak self] image in
             guard let self, self.viewIfLoaded?.window != nil else { return }
             if let image { self.onImage?(UIImage(cgImage: image)) }
             else { self.onError?() }
@@ -115,7 +223,7 @@ private final class CameraFrameCapture: NSObject, AVCaptureVideoDataOutputSample
     private let queue = DispatchQueue(label: "com.popbox.front-camera", qos: .userInitiated)
     private let output = AVCaptureVideoDataOutput()
     private let imageContext = CIContext()
-    private var pending: (id: UUID, viewport: CGSize, completion: (CGImage?) -> Void)?
+    private var pending: (id: UUID, viewport: CGSize, guide: CGRect, completion: (CGImage?) -> Void)?
 
     func start(completion: @escaping (Bool) -> Void) {
         queue.async {
@@ -145,7 +253,7 @@ private final class CameraFrameCapture: NSObject, AVCaptureVideoDataOutputSample
         }
     }
 
-    func takeFrame(viewport: CGSize, angle: CGFloat, completion: @escaping (CGImage?) -> Void) {
+    func takeFrame(viewport: CGSize, guide: CGRect, angle: CGFloat, completion: @escaping (CGImage?) -> Void) {
         queue.async {
             guard self.pending == nil else { return }
             guard self.session.isRunning, let connection = self.output.connection(with: .video),
@@ -155,7 +263,7 @@ private final class CameraFrameCapture: NSObject, AVCaptureVideoDataOutputSample
             }
             if connection.videoRotationAngle != angle { connection.videoRotationAngle = angle }
             let id = UUID()
-            self.pending = (id, viewport, completion)
+            self.pending = (id, viewport, guide, completion)
             self.queue.asyncAfter(deadline: .now() + 3) {
                 guard self.pending?.id == id else { return }
                 self.pending = nil
@@ -171,7 +279,7 @@ private final class CameraFrameCapture: NSObject, AVCaptureVideoDataOutputSample
         guard (connection.videoRotationAngle == 90 || connection.videoRotationAngle == 270)
                 == (image.extent.height > image.extent.width) else { return }
         self.pending = nil
-        let rect = CameraFraming.crop(in: image.extent, viewport: pending.viewport)
+        let rect = CameraFraming.crop(in: image.extent, viewport: pending.viewport, guide: pending.guide)
         let cropped = rect.isNull || rect.isEmpty ? nil : imageContext.createCGImage(image, from: rect)
         DispatchQueue.main.async { pending.completion(cropped) }
     }

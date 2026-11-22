@@ -1,10 +1,30 @@
 import Foundation
 
+enum FigureSize {
+    static let standard = "Standard"
+    static let unspecified = "Unspecified"
+    static let other = "Other"
+    static let options = [standard, "Premium", "Plus", "6 inches", "10 inches",
+                          "18 inches", "Multipack", unspecified, other]
+
+    static func displayName(_ stored: String) -> String {
+        switch stored {
+        case "Estándar": standard
+        case "Por confirmar": unspecified
+        case "6 pulgadas": "6 inches"
+        case "10 pulgadas": "10 inches"
+        case "18 pulgadas": "18 inches"
+        case "Otro": other
+        default: stored
+        }
+    }
+}
+
 struct PackageRecognition: Hashable {
     var name = ""
     var saga = ""
     var number = ""
-    var size = "Por confirmar"
+    var size = FigureSize.unspecified
     var year = ""
     var tags: Set<String> = []
     var rawText = ""
@@ -14,7 +34,7 @@ struct PackageRecognition: Hashable {
     static let stickerLabels = [
         "Chase", "Glow in the Dark", "Flocked", "Metallic", "Diamond", "Exclusive",
         "Special Edition", "Limited Edition", "Convention Exclusive", "Funko Shop",
-        "GameStop", "Hot Topic", "Target", "Walmart", "BoxLunch", "Firmado"
+        "GameStop", "Hot Topic", "Target", "Walmart", "BoxLunch", "Signed"
     ]
 
     private static let series = ["Solo Leveling", "One Piece", "Dragon Ball Z", "Dragon Ball Super", "Dragon Ball", "Naruto Shippuden", "Naruto", "Demon Slayer", "Jujutsu Kaisen", "My Hero Academia", "Harry Potter", "Star Wars", "The Lord of the Rings", "Pokémon", "Disney", "Marvel", "DC Comics", "Stranger Things", "Bleach", "Attack on Titan", "Hunter x Hunter", "Chainsaw Man", "The Seven Deadly Sins"]
@@ -102,14 +122,14 @@ struct PackageRecognition: Hashable {
         guard !hasEditionSeal else { return }
         let text = lines.joined(separator: " ").uppercased()
         if let chase = lines.first(where: Self.isChaseText) {
-            addEditionSeal("Chase", detail: "Sello Chase: " + chase)
+            addEditionSeal("Chase", detail: "Chase sticker: " + chase)
         } else if text.range(of: #"\bGL[O0]WS?\s+IN\s+(?:THE\s+)?DARK\b|\bGITD\b|BRILLA EN LA OSCURIDAD"#,
                              options: .regularExpression) != nil {
-            addEditionSeal("Glow in the Dark", detail: "Sello Glow in the Dark detectado por texto")
+            addEditionSeal("Glow in the Dark", detail: "Glow in the Dark sticker identified by its text")
         } else if !Self.hasPieceCount(text), !hasPieceCountSeal, text.contains("LIMITED"), text.contains("EDITION"), let chase = lines.first(where: {
             $0.uppercased().range(of: #"\b(?:THRSE|CHRSE|THASE)\b"#, options: .regularExpression) != nil
         }) {
-            addEditionSeal("Chase", detail: "Sello Chase: " + chase)
+            addEditionSeal("Chase", detail: "Chase sticker: " + chase)
         }
     }
 
@@ -148,7 +168,7 @@ struct PackageRecognition: Hashable {
                 && !isChaseText(line)
         }
         // On the front panel the character name is normally below the window.
-        result.name = candidates.first ?? ""
+        result.name = candidates.first?.capitalized ?? ""
         return result
     }
 }

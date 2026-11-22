@@ -62,8 +62,8 @@ struct PopHero: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .center, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("TU UNIVERSO,\nEN ORDEN.").font(.system(.title, design: .rounded, weight: .heavy))
-                    Text("Colecciona historias.\nEncuentra cada figura.").font(.subheadline).foregroundStyle(.white.opacity(0.7))
+                    Text("YOUR COLLECTION,\nORGANIZED.").font(.system(.title, design: .rounded, weight: .heavy))
+                    Text("Keep track of every Funko\nand where it’s stored.").font(.subheadline).foregroundStyle(.white.opacity(0.7))
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Image("PopBoxHero").resizable().scaledToFit().frame(width: 112, height: 112)
                     .clipShape(RoundedRectangle(cornerRadius: 27))
@@ -71,9 +71,9 @@ struct PopHero: View {
                     .accessibilityHidden(true)
             }
             HStack(spacing: 12) {
-                Label("\(figures) figuras", systemImage: "square.stack.3d.up.fill")
+                Label("\(figures) figures", systemImage: "square.stack.3d.up.fill")
                 Spacer()
-                Label("\(boxes) cajas", systemImage: "shippingbox.fill")
+                Label("\(boxes) boxes", systemImage: "shippingbox.fill")
             }.font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(PopTheme.mint)
         }.popCard()
     }

@@ -33,16 +33,16 @@ struct InventoryWorkbook: Sendable {
         let boxRows: [[Cell]] = boxes.map {
             [.text($0.name), .text($0.saga), .text($0.location), .count(counts[$0.key] ?? 0)]
         } + (counts[nil, default: 0] > 0
-             ? [[.text("Sin caja"), .text(""), .text(""), .count(counts[nil, default: 0])]] : [])
+             ? [[.text("No Box"), .text(""), .text(""), .count(counts[nil, default: 0])]] : [])
         let sortedFigures = figures.sorted {
-            let firstBox = $0.boxKey.flatMap { boxNames[$0] } ?? "Sin caja"
-            let secondBox = $1.boxKey.flatMap { boxNames[$0] } ?? "Sin caja"
+            let firstBox = $0.boxKey.flatMap { boxNames[$0] } ?? "No Box"
+            let secondBox = $1.boxKey.flatMap { boxNames[$0] } ?? "No Box"
             if firstBox != secondBox { return firstBox.localizedStandardCompare(secondBox) == .orderedAscending }
             if $0.number != $1.number { return $0.number.localizedStandardCompare($1.number) == .orderedAscending }
             return $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
         let figureRows: [[Cell]] = sortedFigures.map { figure in
-            [.text(figure.boxKey.flatMap { boxNames[$0] } ?? "Sin caja"),
+            [.text(figure.boxKey.flatMap { boxNames[$0] } ?? "No Box"),
              .text(figure.saga), .text(figure.number), .text(figure.name),
              .text(figure.size), .text(figure.year), .text(figure.tags.joined(separator: ", ")),
              .checkbox(figure.tags.contains("Chase"))]
@@ -56,16 +56,16 @@ struct InventoryWorkbook: Sendable {
             <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>
             """),
             ("xl/workbook.xml", """
-            <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="Cajas" sheetId="1" r:id="rId1"/><sheet name="Funkos" sheetId="2" r:id="rId2"/></sheets></workbook>
+            <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="Boxes" sheetId="1" r:id="rId1"/><sheet name="Figures" sheetId="2" r:id="rId2"/></sheets></workbook>
             """),
             ("xl/_rels/workbook.xml.rels", Self.workbookRelationships),
             ("xl/styles.xml", Self.styles),
             ("xl/featurePropertyBag/featurePropertyBag.xml", Self.checkboxProperties),
             ("xl/worksheets/sheet1.xml", Self.sheet(
-                headers: ["Caja", "Serie / saga", "Ubicación", "Cantidad de Funkos"],
+                headers: ["Box", "Series", "Location", "Figure Count"],
                 widths: [26, 30, 30, 24], rows: boxRows)),
             ("xl/worksheets/sheet2.xml", Self.sheet(
-                headers: ["Caja", "Serie / saga", "Número de Funko", "Nombre de Funko", "Tamaño", "Año", "Etiquetas", "Chase"],
+                headers: ["Box", "Series", "Figure Number", "Figure Name", "Size", "Year", "Tags", "Chase"],
                 widths: [26, 28, 20, 38, 22, 12, 55, 12], rows: figureRows))
         ]
         var zip = StoredZip()
@@ -81,8 +81,8 @@ struct InventoryWorkbook: Sendable {
 
         var errorDescription: String? {
             switch self {
-            case .tooManyRows: return "La colección supera el límite de filas de Excel."
-            case .tooLarge: return "El inventario es demasiado grande para exportarlo en un solo archivo."
+            case .tooManyRows: return "The collection exceeds Excel's row limit."
+            case .tooLarge: return "The inventory is too large to export in a single file."
             }
         }
     }

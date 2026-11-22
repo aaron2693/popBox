@@ -99,7 +99,7 @@ enum VisualStickerRecognition {
                           customReferences: [StickerSampleReference] = []) -> StickerRecognition {
         guard let image = UIImage(data: data)?.cgImage else { return StickerRecognition() }
         guard !templates.isEmpty || !customReferences.isEmpty else {
-            return StickerRecognition(details: "Comparación visual no disponible. Revisa los stickers manualmente.")
+            return StickerRecognition(details: "Visual matching is unavailable. Review stickers manually.")
         }
         // Contours find badges even when their lettering cannot be read.
         let contours = VNDetectContoursRequest()
@@ -198,8 +198,8 @@ enum VisualStickerRecognition {
         }
         let labels = Set(result.candidates.map(\.label))
         result.details = labels.isEmpty
-            ? "Sin coincidencias claras. Revisa los stickers manualmente."
-            : "Posibles stickers: " + labels.sorted().joined(separator: ", ")
+            ? "No clear matches. Review stickers manually."
+            : "Possible stickers: " + labels.sorted().joined(separator: ", ")
         return result
     }
 
@@ -236,7 +236,7 @@ struct StickerReferenceGallery: View {
     var body: some View {
         List {
             Section {
-                Text("Cada sticker del catálogo tiene una foto cuadrada de muestra. El OCR usa la palabra opcional; la foto sirve para sugerir coincidencias visuales. Confirma siempre la sugerencia antes de guardarla.")
+                Text("Each sticker has a reference photo for visual matching. The optional keyword helps text recognition. Review each suggestion before saving.")
             }
             ForEach(StickerReference.all) { reference in
                 HStack(spacing: 16) {
@@ -244,11 +244,11 @@ struct StickerReferenceGallery: View {
                     Text(reference.title)
                 }.padding(.vertical, 6)
             }
-            Section("Acerca de las referencias") {
-                Text("Las seis referencias incluidas vienen con la app. Tus muestras se guardan en este iPhone. La comparación visual sugiere diseños parecidos y no comprueba autenticidad.")
-                Link("Fuente de las imágenes", destination: URL(string: "https://www.ebay.com/itm/224598130852")!)
+            Section("About the References") {
+                Text("PopBox includes six reference photos and saves your own samples on this iPhone. Visual matching suggests similar designs and cannot verify authenticity.")
+                Link("Image Source", destination: URL(string: "https://www.ebay.com/itm/224598130852")!)
             }
-            Section("Mis stickers") {
+            Section("My Stickers") {
                 ForEach(samples) { sample in
                     HStack(spacing: 12) {
                         if let image = UIImage(data: sample.imageData) {
@@ -264,8 +264,8 @@ struct StickerReferenceGallery: View {
                     try? context.save()
                 }
             }
-        }.popScreen().navigationTitle("Catálogo de stickers")
-            .toolbar { Button("Añadir", systemImage: "plus") { adding = true } }
+        }.popScreen().navigationTitle("Sticker Catalog")
+            .toolbar { Button("Add", systemImage: "plus") { adding = true } }
             .sheet(isPresented: $adding) { StickerSampleCaptureView() }
     }
 }
@@ -278,8 +278,8 @@ struct StickerSampleCaptureView: View {
     @Query private var samples: [StickerSample]
     @State private var name = ""
     @State private var selectingFromFront: Bool
-    @State private var cropCenter = CGPoint(x: 0.75, y: 0.8)
-    @State private var cropFraction = 0.22
+    @State private var stickerGuide: CGRect?
+    @State private var cameraGuide: CGRect?
     @State private var matchWord = ""
     @State private var request = 0
     @State private var image: UIImage?
@@ -298,42 +298,47 @@ struct StickerSampleCaptureView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Datos del sticker") {
-                    TextField("Nombre del sticker", text: $name)
-                    TextField("Palabra que Vision puede leer (opcional)", text: $matchWord)
+                Section("Sticker Details") {
+                    TextField("Sticker Name", text: $name)
+                    TextField("Text to Match (Optional)", text: $matchWord)
                 }
-                Section("Foto cuadrada de muestra") {
+                Section("Reference Photo") {
                     if let image {
                         Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 220)
                         if frontPhoto != nil {
-                            Button("Ajustar recorte") {
+                            Button("Adjust Crop") {
                                 self.image = nil
                                 selectingFromFront = true
                             }
                         }
-                        Button("Tomar foto de cerca") { self.image = nil }
+                        Button("Take a Close-Up") { self.image = nil }
                     } else if selectingFromFront, let frontPhoto, let front = UIImage(data: frontPhoto) {
                         frontPhotoPicker(front)
-                        Button("Usar cámara", systemImage: "camera") { selectingFromFront = false }
+                        Button("Use Camera", systemImage: "camera") { selectingFromFront = false }
                     } else if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                        ZStack {
-                            StickerSampleCamera(request: request, onImage: { self.image = Self.squareCrop($0) }, onError: { cameraError = true })
-                            RoundedRectangle(cornerRadius: 8).strokeBorder(PopTheme.mint, lineWidth: 3).frame(width: 190, height: 190).allowsHitTesting(false)
+                        GeometryReader { geometry in
+                            let guide = Self.defaultStickerGuide(in: geometry.size, camera: true)
+                            ZStack {
+                                FrontPhotoCamera(request: request, normalizedGuide: cameraGuide ?? guide,
+                                                 onImage: { image = $0 }, onError: { cameraError = true })
+                                CameraGuide(viewport: geometry.size, normalizedGuide: $cameraGuide,
+                                            initialGuide: guide, minimumSide: 32)
+                            }
                         }.frame(height: 240).clipShape(RoundedRectangle(cornerRadius: 12))
-                        Button("Tomar foto", systemImage: "camera.fill") { request += 1 }
+                        Button("Take Photo", systemImage: "camera.fill") { request += 1 }
                     } else {
-                        Text("La cámara no está disponible en este dispositivo.").foregroundStyle(.secondary)
+                        Text("The camera is unavailable on this device.").foregroundStyle(.secondary)
                     }
-                    Text("Centra un solo sticker y llena el recuadro. Una muestra funciona mejor si no hay reflejos.").font(.caption).foregroundStyle(.secondary)
+                    Text("Center one sticker in the frame and avoid glare.").font(.caption).foregroundStyle(.secondary)
                 }
-                if cameraError { Text("No se pudo abrir la cámara. Revisa el permiso de cámara en Ajustes.").foregroundStyle(.red) }
+                if cameraError { Text("Couldn't open the camera. Check camera access in Settings.").foregroundStyle(.red) }
                 if let saveError { Text(saveError).foregroundStyle(.red) }
             }
-            .navigationTitle("Nuevo sticker")
+            .navigationTitle("New Sticker")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Guardar") { save() }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || image == nil)
+                    Button("Save") { save() }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || image == nil)
                 }
             }
         }
@@ -341,43 +346,49 @@ struct StickerSampleCaptureView: View {
 
     private func frontPhotoPicker(_ front: UIImage) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Toca el sticker y ajusta el tamaño del recuadro.").font(.caption)
+            Text("Tap the sticker, then adjust the frame.").font(.caption)
             Image(uiImage: front).resizable().scaledToFit()
                 .overlay {
                     GeometryReader { geometry in
-                        let frame = geometry.size
-                        let side = min(frame.width, frame.height) * cropFraction
-                        let rect = cropRect(in: frame, side: side)
-                        Rectangle().strokeBorder(PopTheme.mint, lineWidth: 3)
-                            .frame(width: side, height: side)
-                            .position(x: rect.midX, y: rect.midY)
-                            .allowsHitTesting(false)
-                        Color.clear.contentShape(Rectangle()).gesture(
-                            DragGesture(minimumDistance: 0).onChanged { gesture in
-                                guard frame.width > 0, frame.height > 0 else { return }
-                                cropCenter = CGPoint(x: gesture.location.x / frame.width,
-                                                     y: gesture.location.y / frame.height)
-                            }
-                        )
+                        let size = geometry.size
+                        let initial = Self.defaultStickerGuide(in: size)
+                        ZStack {
+                            Color.clear.contentShape(Rectangle())
+                                .gesture(DragGesture(minimumDistance: 0).onChanged { gesture in
+                                    guard size.width > 0, size.height > 0 else { return }
+                                    let rect = stickerGuide ?? initial
+                                    let x = gesture.location.x / size.width - rect.width / 2
+                                    let y = gesture.location.y / size.height - rect.height / 2
+                                    stickerGuide = CGRect(x: min(max(0, x), 1 - rect.width),
+                                                          y: min(max(0, y), 1 - rect.height),
+                                                          width: rect.width, height: rect.height)
+                                })
+                            CameraGuide(viewport: size, normalizedGuide: $stickerGuide,
+                                        initialGuide: initial, minimumSide: 24)
+                        }
                     }
                 }
-            Slider(value: $cropFraction, in: 0.05...0.65).accessibilityLabel("Tamaño del recorte")
-            Button("Usar recorte") {
+            Button("Use Crop") {
                 guard let pixels = front.cgImage else { return }
                 let size = CGSize(width: pixels.width, height: pixels.height)
-                let side = floor(min(size.width, size.height) * cropFraction)
-                guard side > 0, let cropped = pixels.cropping(to: cropRect(in: size, side: side).integral) else { return }
-                image = Self.squareCrop(UIImage(cgImage: cropped))
+                let rect = CameraFraming.guide(in: size, normalized: stickerGuide ?? Self.defaultStickerGuide(in: size))
+                guard let cropped = pixels.cropping(to: rect.integral) else { return }
+                image = UIImage(cgImage: cropped)
                 selectingFromFront = false
             }
         }
         .buttonStyle(.borderless)
     }
 
-    private func cropRect(in size: CGSize, side: CGFloat) -> CGRect {
-        CGRect(x: min(max(0, size.width * cropCenter.x - side / 2), size.width - side),
-               y: min(max(0, size.height * cropCenter.y - side / 2), size.height - side),
-               width: side, height: side)
+    private static func defaultStickerGuide(in size: CGSize, camera: Bool = false) -> CGRect {
+        guard size.width > 0, size.height > 0 else { return .zero }
+        let shorterSide = min(size.width, size.height)
+        let side = camera ? min(190, shorterSide * 0.9) : shorterSide * 0.22
+        let width = side / size.width
+        let height = side / size.height
+        let center = camera ? CGPoint(x: 0.5, y: 0.5) : CGPoint(x: 0.75, y: 0.8)
+        return CGRect(x: center.x - width / 2, y: center.y - height / 2,
+                      width: width, height: height)
     }
 
     private func save() {
@@ -406,28 +417,8 @@ struct StickerSampleCaptureView: View {
             } else {
                 context.delete(sample)
             }
-            saveError = "No se pudo guardar la muestra: \(error.localizedDescription)"
+            saveError = "Couldn't save the sample: \(error.localizedDescription)"
         }
     }
 
-    private static func squareCrop(_ source: UIImage) -> UIImage {
-        guard let cg = source.cgImage else { return source }
-        let side = min(cg.width, cg.height)
-        let rect = CGRect(x: (cg.width - side) / 2, y: (cg.height - side) / 2, width: side, height: side)
-        guard let crop = cg.cropping(to: rect) else { return source }
-        return UIImage(cgImage: crop, scale: source.scale, orientation: source.imageOrientation)
-    }
-}
-
-private struct StickerSampleCamera: UIViewControllerRepresentable {
-    let request: Int
-    var onImage: (UIImage) -> Void
-    var onError: () -> Void
-    func makeUIViewController(context: Context) -> CameraViewController { CameraViewController(initialRequest: request) }
-    func updateUIViewController(_ controller: CameraViewController, context: Context) {
-        controller.onImage = onImage
-        controller.onError = onError
-        controller.capture(request: request)
-    }
-    static func dismantleUIViewController(_ controller: CameraViewController, coordinator: ()) { controller.stop() }
 }

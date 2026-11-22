@@ -54,6 +54,6 @@ actor BarcodeLookup {
     private func normalize(_ code: String) -> String { String(code.drop(while: { $0 == "0" })) }
     enum LookupError: LocalizedError {
         case rateLimit
-        var errorDescription: String? { "La consulta de códigos alcanzó su límite temporal. Se usará el texto del empaque." }
+        var errorDescription: String? { "The barcode lookup reached its rate limit. The app will use the text on the package." }
     }
 }

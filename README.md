@@ -1,36 +1,37 @@
 # PopBox
 
-PopBox es una app para iPhone que ayuda a catalogar una colección de Funko Pop! y saber en qué caja está guardada cada figura. Puedes organizar cajas por saga, combinar varias sagas en una caja o registrar figuras sin caja.
+PopBox is an iPhone app for cataloging a Funko Pop! collection and finding the box where each figure is stored. Organize boxes by series, put figures from different series in the same box, or track figures that have no box.
 
-## Cómo se usa
+## Add figures to your collection
 
-1. En **Cajas**, crea una caja, indica su ubicación y elige **Armar esta caja**.
-2. Escanea el código de barras. Cuando la app confirme la lectura, toma una foto frontal del empaque dentro del marco.
-3. Revisa los datos sugeridos, como el nombre, el número y la saga. La app muestra cuántos stickers detectó y te permite confirmar, corregir o descartar cada sugerencia con su recorte. Puedes señalar en la foto algún sticker que falte.
-4. Guarda el Funko y escanea el siguiente en la misma caja. Puedes abrir cualquier figura guardada para editar sus datos, cambiar su tamaño, actualizar la foto o moverla a otra caja.
+1. In **Boxes**, create a box, enter its location, and tap **Pack This Box**.
+2. Scan the barcode, then photograph the front of the package. Drag the frame's corners or sides to resize it, or drag the four-arrow icon to move the whole frame.
+3. Review the suggested character name, series, and box number. PopBox shows how many stickers it found and lets you confirm, correct, or dismiss each suggestion. You can mark stickers it missed directly on the photo.
+4. If you want to attach the official listing, tap **Find Listing on Funko.com**. Confirm the product and choose **Save Link and Official Photo** or **Save Link Only**. The photo you took stays with the figure, and the saved official image is available offline.
+5. Save the figure and scan the next one. New figures start with **Standard** selected. The size picker also includes **Premium** and supports custom sizes.
 
-También puedes explorar la colección con **Buscar por logo** y administrar las referencias visuales en el **Catálogo de stickers**. Al eliminar una caja, puedes conservar sus figuras como **Sin caja**.
+Open a saved figure to edit its details, update its photos or stickers, change its box, or open **View on Funko.com**. Use **Search by Logo** to browse related figures and **Sticker Catalog** to manage visual references. When deleting a box, you can keep its figures as **No Box**.
 
-## Exportar a Excel
+## Export to Excel
 
-Abre **Cajas → Exportar a Excel → Generar y guardar Excel**. El archivo `.xlsx` incluye dos hojas:
+Go to **Boxes → Export to Excel → Create and Save Excel File**. The `.xlsx` file includes two worksheets:
 
-| Hoja | Contenido |
+| Worksheet | Contents |
 | --- | --- |
-| **Cajas** | Nombre, saga, ubicación y cantidad de figuras. Incluye las cajas vacías. |
-| **Funkos** | Caja, saga, número, nombre, tamaño, año, etiquetas y casilla Chase. Incluye las figuras sin caja. |
+| **Boxes** | Name, series, location, and figure count. Includes empty boxes. |
+| **Figures** | Box, series, number, name, size, year, tags, and a Chase checkbox. Includes figures without a box. |
 
-Los años sin registrar quedan vacíos. Algunas versiones de Excel y otros lectores muestran la casilla Chase como VERDADERO o FALSO.
+Missing years are left blank. Some versions of Excel and other spreadsheet apps display the Chase checkbox as TRUE or FALSE.
 
-## Abrir el proyecto en Xcode
+## Run in Xcode
 
-1. Clona este repositorio y abre `PopBox.xcodeproj` en Xcode.
-2. Selecciona el esquema **PopBox** y un simulador con iOS 17 o posterior para compilar y explorar la interfaz.
-3. Para probar el escaneo y la cámara, selecciona un iPhone compatible, configura tu equipo en **Signing & Capabilities** y concede acceso a la cámara al abrir el escáner.
+1. Clone this repository and open `PopBox.xcodeproj` in Xcode.
+2. Select the **PopBox** scheme and an iOS 17 or later simulator to build and explore the interface.
+3. To test barcode scanning and photography, select a compatible iPhone, configure your team in **Signing & Capabilities**, and grant camera access when prompted.
 
-El proyecto usa **SwiftUI** para la interfaz, **SwiftData** para guardar el inventario en el dispositivo, y **Vision / VisionKit** para el reconocimiento de texto y el escaneo. La detección de stickers combina referencias visuales y texto. Las sugerencias se pueden revisar antes de guardar.
+PopBox uses **SwiftUI** for the interface, **SwiftData** for local inventory storage, and **Vision** and **VisionKit** for recognition and scanning. The sticker detector uses text and visual references, with suggestions available for review before saving.
 
-## Documentación
+## Documentation
 
-- [Historial de cambios](CHANGELOG.md)
-- [Referencias de stickers](STICKER_REFERENCES.md)
+- [Changelog](CHANGELOG.md)
+- [Sticker references](STICKER_REFERENCES.md)

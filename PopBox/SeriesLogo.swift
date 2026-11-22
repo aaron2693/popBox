@@ -75,19 +75,19 @@ struct LogoCropEditor: View {
                                 }
                             }
                     }
-                    Text("Encuadra únicamente el logo de la saga.").font(.subheadline)
+                    Text("Fit the frame around the series logo.").font(.subheadline)
                     VStack(alignment: .leading) {
                         Text("Horizontal"); Slider(value: $x, in: 0...0.95).accessibilityLabel("Horizontal")
                         Text("Vertical"); Slider(value: $y, in: 0...0.95).accessibilityLabel("Vertical")
-                        Text("Ancho"); Slider(value: $width, in: 0.05...1).accessibilityLabel("Ancho")
-                        Text("Alto"); Slider(value: $height, in: 0.05...1).accessibilityLabel("Alto")
+                        Text("Width"); Slider(value: $width, in: 0.05...1).accessibilityLabel("Width")
+                        Text("Height"); Slider(value: $height, in: 0.05...1).accessibilityLabel("Height")
                     }
                     if let preview = SeriesLogo.crop(data, rect: rect), let image = UIImage(data: preview) {
                         Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 100)
                     }
-                    Button("Guardar logo") {
+                    Button("Save Logo") {
                         guard let cropped = SeriesLogo.crop(data, rect: rect) else {
-                            error = "No se pudo recortar esta imagen."
+                            error = "Couldn't crop this image."
                             return
                         }
                         onSave(cropped)
@@ -95,8 +95,8 @@ struct LogoCropEditor: View {
                     }.buttonStyle(PopButtonStyle())
                     if let error { Text(error).foregroundStyle(.red) }
                 }.padding()
-            }.popScreen().navigationTitle("Recortar logo")
-                .toolbar { Button("Cancelar") { dismiss() } }
+            }.popScreen().navigationTitle("Crop Logo")
+                .toolbar { Button("Cancel") { dismiss() } }
         }
     }
 }
@@ -143,7 +143,7 @@ private struct LogoGroup: Identifiable {
         return grouped.compactMap { id, items -> Self? in
             let samples = uniqueSamples(items)
             guard !samples.isEmpty else { return nil }
-            return Self(id: id, figures: items, samples: samples, title: titles[id] ?? "Sin saga")
+            return Self(id: id, figures: items, samples: samples, title: titles[id] ?? "No Series")
         }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
@@ -171,7 +171,7 @@ private struct LogoGroupLink: View {
                 }
                 VStack(alignment: .leading) {
                     Text(group.title)
-                    Text(group.figures.count == 1 ? "1 figura" : "\(group.figures.count) figuras")
+                    Text(group.figures.count == 1 ? "1 figure" : "\(group.figures.count) figures")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -191,7 +191,7 @@ private struct LogoGroupFigures: View {
         List(items) { $0.listLink }
             .overlay {
                 if items.isEmpty {
-                    ContentUnavailableView("Sin Funkos para este logo", systemImage: "shippingbox")
+                    ContentUnavailableView("No Figures for This Logo", systemImage: "shippingbox")
                 }
             }
             .popScreen()
@@ -211,17 +211,17 @@ struct LogoLibrary: View {
     var body: some View {
         List {
             PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                Label("Buscar con una imagen", systemImage: "photo")
+                Label("Search with an Image", systemImage: "photo")
             }
             if let error { Text(error).foregroundStyle(.red) }
-            Section("Logos de tu colección") {
+            Section("Collection Logos") {
                 let groups = LogoGroup.make(from: figures, names: names)
                 ForEach(groups) { LogoGroupLink(group: $0, names: names) }
                 if groups.isEmpty {
-                    Text("Guarda un logo desde la foto frontal de una figura.")
+                    Text("Save a logo from a figure's front photo.")
                 }
             }
-        }.popScreen().navigationTitle("Buscar por logo")
+        }.popScreen().navigationTitle("Search by Logo")
             .task(id: LogoGroup.samples(in: figures)) {
                 let recognized = await SeriesLogo.recognizedNames(in: LogoGroup.samples(in: figures))
                 if !Task.isCancelled { names = recognized }
@@ -241,7 +241,7 @@ struct LogoLibrary: View {
                             image.draw(in: CGRect(origin: .zero, size: size))
                         }.jpegData(compressionQuality: 0.95)
                         cropping = source != nil
-                    } catch { self.error = "No se pudo abrir la imagen." }
+                    } catch { self.error = "Couldn't open the image." }
                 }
             }
             .sheet(isPresented: $cropping, onDismiss: { if cropped != nil { showResults = true } }) {
@@ -267,17 +267,17 @@ struct LogoMatches: View {
             if let image = UIImage(data: reference) {
                 Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 100)
             }
-            Text("Series ordenadas por parecido visual.").font(.caption)
-            if loading { ProgressView("Comparando logos…") }
-            if failed { Text("No se pudieron comparar las imágenes. Intenta de nuevo.") }
+            Text("Series ranked by visual similarity.").font(.caption)
+            if loading { ProgressView("Comparing Logos…") }
+            if failed { Text("Couldn't compare the images. Try again.") }
             let groups = LogoGroup.make(from: figures, names: names)
             ForEach(rankedIDs, id: \.self) { id in
                 if let group = groups.first(where: { $0.id == id }) {
                     LogoGroupLink(group: group, names: names)
                 }
             }
-            if !loading && !failed && rankedIDs.isEmpty { Text("Todavía no hay logos para comparar.") }
-        }.popScreen().navigationTitle("Resultados por logo")
+            if !loading && !failed && rankedIDs.isEmpty { Text("No logos to compare yet.") }
+        }.popScreen().navigationTitle("Logo Search Results")
             .task(id: LogoGroup.samples(in: figures)) {
                 let recognized = await SeriesLogo.recognizedNames(in: LogoGroup.samples(in: figures))
                 guard !Task.isCancelled else { return }

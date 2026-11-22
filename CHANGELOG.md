@@ -1,30 +1,39 @@
-# Changelog de PopBox
+# PopBox Changelog
 
-## 2026-11-21 · Revisión de stickers y edición de tamaño
+## 2026-11-22 · Official listings, adjustable framing, and English interface
 
-- La foto frontal muestra cuántos stickers se detectaron. Cada sugerencia se revisa por separado con su recorte y opciones para confirmarla, corregirla o descartarla.
-- Al terminar la revisión, la app muestra cuántos stickers se confirmaron. Si falta alguno, se puede señalar en la foto y agregarlo al catálogo.
-- El alta y la edición de figuras comparten el selector de tamaño. Incluye Plus, formatos habituales y la opción de escribir un tamaño personalizado.
+- Open the Funko.com catalog from a new or saved figure. Use the barcode match when available, or search with the name, series, and number read from the package.
+- Compare the original photo with the official product image before attaching the listing. Save the link alone or save the link and image. The official image is stored locally for offline viewing, and **View on Funko.com** opens the saved product page.
+- Resize the camera and sticker crop frames from their corners or edges, or drag the four-arrow icon to move the frame without resizing it. An on-screen hint explains the gestures and disappears after four seconds.
+- New figures default to **Standard**, and **Premium** is available when adding or editing a figure.
+- Suggested character names use title case after photo recognition and remain editable.
+- Translated the interface, camera messages, and Excel export labels into English. Existing preset sizes stored in Spanish display in English and custom sizes are preserved.
+- Translated the repository documentation into English.
 
-## Exportación del inventario
+## 2026-11-21 · Sticker review and size editing
 
-- Se agregó **Cajas → Exportar a Excel**. El archivo tiene una hoja de **Cajas** con nombre, saga, ubicación y cantidad, y una hoja de **Funkos** con caja, saga, número, nombre, tamaño, año, etiquetas y casilla Chase.
-- La exportación incluye cajas vacías y figuras sin caja. Conserva los ceros iniciales de los números. La casilla Chase puede aparecer como VERDADERO o FALSO en lectores antiguos.
-- Se agregó el campo **Año** al registrar y editar figuras. Los años sin registrar se exportan vacíos.
+- After a front photo, PopBox shows how many stickers it detected. Review each crop separately and confirm, correct, or dismiss the suggestion.
+- PopBox shows the number of confirmed stickers after review. You can mark a missed sticker directly on the photo and add it to the catalog.
+- Adding and editing figures use the same size picker, including Plus, common formats, and a custom size.
 
-## Cámara, reconocimiento y catálogo
+## Inventory export
 
-- El registro guía al usuario para escanear primero el código de barras y después fotografiar el frente. El código se puede leer en ambas orientaciones. Un aviso visual y un sonido indican que ya se puede fotografiar el frente.
-- Los datos del código de barras tienen un campo de detalles propio y se puede consultar la ficha del producto en Funko.com.
-- La cámara frontal incluye un marco de alineación y conserva fija la vista previa de la foto. El reconocimiento busca el nombre abajo, el número arriba a la derecha y la saga en el encabezado. Si la lectura del número es dudosa, se deja vacío para revisarlo.
-- La app diferencia Chase de Glow in the Dark y permite volver a fotografiar el sello de cerca. Los sellos con cantidad de piezas se tratan por separado de Chase.
-- Se agregó un catálogo de stickers con referencias visuales y la opción de guardar muestras propias. La detección combina texto y comparación visual.
-- Se guarda un recorte editable del logo de la saga. **Buscar por logo** reúne las figuras de una saga aunque existan varios recortes o variantes del nombre.
+- Added **Export to Excel** in **Boxes**. The workbook includes boxes with their names, series, locations, and counts, plus figures with their boxes, series, numbers, names, sizes, years, tags, and Chase checkboxes.
+- The export includes empty boxes and figures without a box, and preserves leading zeroes in figure numbers. Older readers may show the Chase checkbox as TRUE or FALSE.
+- Added the optional **Year** field when adding or editing a figure. Unspecified years are exported as blank cells.
 
-## Inventario de Funkos
+## Camera, recognition, and catalog
 
-- Se creó la app para iPhone con SwiftUI y SwiftData. Las cajas pueden tener figuras de una sola saga o de varias. También se pueden conservar figuras sin caja.
-- El flujo para armar una caja permite registrar varias figuras seguidas en la misma caja. Cada registro permite revisar la foto, la saga, el número, el tamaño y los stickers antes de guardar.
-- Desde la ficha se pueden editar los datos de una figura guardada, actualizar la foto, ajustar el recorte del logo, modificar los stickers o moverla a otra caja.
-- Se agregó eliminación por deslizamiento y selección de varias cajas. Al eliminar cajas se puede elegir entre eliminar sus figuras o dejarlas sin caja.
-- Se incorporaron el icono, los recursos visuales y el estilo de PopBox.
+- The guided scan reads the barcode in either orientation before capturing the front of the package. A visual and audio cue confirm the barcode scan. Barcode details have their own field, and the Funko.com catalog can be opened from the form.
+- The front camera shows an alignment frame and keeps the photo preview fixed. Recognition looks for the name at the bottom, the figure number at the top right, and the series logo in the header. Uncertain numbers are left blank for review.
+- PopBox distinguishes Chase from Glow in the Dark and supports close-up scans. Piece-count stickers are treated separately from Chase.
+- Added a sticker catalog with bundled references and custom samples. Recognition combines text and visual comparison.
+- PopBox saves an editable crop of each series logo. **Search by Logo** groups figures from the same series across multiple crops or different spellings.
+
+## Funko inventory
+
+- Created the iPhone app with SwiftUI and SwiftData. Boxes can contain a single series or mixed series, and figures can be tracked without a box.
+- Scan and save several figures in the same box. Review each figure's photo, series, number, size, and stickers before saving.
+- Edit saved details, update photos, crop a series logo, change stickers, or move a figure to another box.
+- Added swipe actions for deletion and multi-select for boxes. When deleting boxes, choose whether to delete the figures or keep them without a box.
+- Added the PopBox app icon and visual assets.

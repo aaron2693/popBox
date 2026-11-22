@@ -14,7 +14,7 @@ struct FigureForm: View {
     @Query private var savedFigures: [Figure]
     @Query(sort: \StickerSample.name) private var stickerSamples: [StickerSample]
     @State private var box: StorageBox?
-    @State private var draft = PackageRecognition()
+    @State private var draft = PackageRecognition(size: FigureSize.standard)
     @State private var photo: Data?
     @State private var seriesLogo: Data?
     @State private var editingLogo = false
@@ -33,6 +33,7 @@ struct FigureForm: View {
     @State private var barcodeDetails = ""
     @State private var barcode = ""
     @State private var catalogURL = ""
+    @State private var officialImageData: Data?
     @State private var catalog = false
     @State private var openCatalogAfterScan = false
     @State private var frontOnly = false
@@ -56,83 +57,87 @@ struct FigureForm: View {
                 Group {
                 if completed {
                     Section {
-                        Label("Caja terminada", systemImage: "checkmark.circle.fill").font(.title2)
-                        Text("\(savedCount) figuras guardadas en \(box?.name ?? "la caja").")
-                        Button("Armar otra caja") { box = nil; savedCount = 0; completed = false }.buttonStyle(PopButtonStyle())
-                        Button("Listo") { dismiss() }
+                        Label("Box Complete", systemImage: "checkmark.circle.fill").font(.title2)
+                        Text("Saved \(savedCount) figures in \(box?.name ?? "the box").")
+                        Button("Pack Another Box") { box = nil; savedCount = 0; completed = false }.buttonStyle(PopButtonStyle())
+                        Button("Done") { dismiss() }
                     }
                 } else if let box {
                     Section {
                         Label(box.name, systemImage: "shippingbox.fill").font(.title2.bold())
-                        Text("\(savedCount) añadidos en esta sesión").foregroundStyle(.secondary)
+                        Text("\(savedCount) added this session").foregroundStyle(.secondary)
                     }
                     if let photo, let image = UIImage(data: photo) {
                         Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 260)
                     }
-                    Button(hasDraft ? "Volver a escanear" : "Escanear siguiente Funko", systemImage: "camera.fill") {
+                    Button(hasDraft ? "Scan Again" : "Scan Next Funko", systemImage: "camera.fill") {
                         frontOnly = false
                         variantsOnly = false
                         Task { await openCamera() }
                     }.buttonStyle(PopButtonStyle()).listRowBackground(Color.clear)
                     if lookingUp {
-                        Label("Código leído. Voltea el producto para fotografiar el frente.", systemImage: "checkmark.circle.fill")
+                        Label("Barcode scanned. Turn the package around to photograph the front.", systemImage: "checkmark.circle.fill")
                             .foregroundStyle(.green)
                             .accessibilityAddTraits(.updatesFrequently)
-                        ProgressView("Consultando los detalles del código…")
+                        ProgressView("Looking up barcode details…")
                     }
                     if hasDraft {
                         if photo != nil || !draft.stickerCandidates.isEmpty || reviewedStickerCount > 0 {
-                            Section("Revisión de stickers") {
+                            Section("Sticker Review") {
                                 let detected = reviewedStickerCount + draft.stickerCandidates.count
-                                Text(detected == 1 ? "1 sticker detectado" : "\(detected) stickers detectados")
+                                Text(detected == 1 ? "1 sticker detected" : "\(detected) stickers detected")
                                     .font(.headline)
                                     .accessibilityAddTraits(.updatesFrequently)
                                 if let candidate = draft.stickerCandidates.first {
-                                    Text("Revisando \(reviewedStickerCount + 1) de \(detected)")
+                                    Text("Reviewing \(reviewedStickerCount + 1) of \(detected)")
                                         .font(.subheadline).foregroundStyle(.secondary)
                                     stickerReviewRow(candidate)
                                         .id(candidate.id)
                                 } else if detected > 0 {
                                     Text(confirmedStickerCount == 1
-                                         ? "1 sticker confirmado"
-                                         : "\(confirmedStickerCount) stickers confirmados")
+                                         ? "1 sticker confirmed"
+                                         : "\(confirmedStickerCount) stickers confirmed")
                                         .foregroundStyle(.secondary)
                                 }
                             }
                         }
-                        Button("Leer sello Chase / Glow de cerca", systemImage: "viewfinder") {
+                        Button("Scan Chase or Glow Sticker Up Close", systemImage: "viewfinder") {
                             variantsOnly = true
                             frontOnly = true
                             Task { await openCamera() }
                         }
-                        Button("Añadir o actualizar foto frontal") { variantsOnly = false; frontOnly = true; Task { await openCamera() } }
-                        Section("Logo de la saga") {
+                        Button("Add or Update Front Photo") { variantsOnly = false; frontOnly = true; Task { await openCamera() } }
+                        Section("Series Logo") {
                             if let data = seriesLogo, let image = UIImage(data: data) {
                                 Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 100)
-                                NavigationLink("Buscar por este logo") { LogoMatches(reference: data) }
+                                NavigationLink("Search for This Logo") { LogoMatches(reference: data) }
                             }
-                            Button("Ajustar recorte del logo") { editingLogo = true }.disabled(photo == nil)
-                            Text("Revisa el recorte sugerido antes de guardar.").font(.caption)
+                            Button("Adjust Logo Crop") { editingLogo = true }.disabled(photo == nil)
+                            Text("Review the suggested crop before saving.").font(.caption)
                         }
-                        Section("Catálogo") {
-                            TextField("Código de barras", text: $barcode)
-                            Text("Detalles del código de barras")
+                        Section("Catalog") {
+                            TextField("Barcode", text: $barcode)
+                            Text("Barcode Details")
                             TextEditor(text: $barcodeDetails).frame(minHeight: 130)
-                                .accessibilityLabel("Detalles del código de barras")
-                            Button("Buscar ficha en Funko.com") { catalog = true }
-                            if !catalogURL.isEmpty, let url = URL(string: catalogURL) { Link("Ficha importada", destination: url) }
+                                .accessibilityLabel("Barcode Details")
+                            Button("Find Listing on Funko.com") { catalog = true }
+                            if let url = URL(string: catalogURL) { Link("View on Funko.com", destination: url) }
+                            if let officialImageData, let image = UIImage(data: officialImageData) {
+                                Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 160)
+                                    .accessibilityLabel("Official Funko photo")
+                            }
                         }
-                        Section("Confirma los datos") {
-                            TextField("Personaje", text: $draft.name)
-                            TextField("Serie o saga", text: $draft.saga)
-                            TextField("Número", text: $draft.number)
-                            TextField("Año", text: $draft.year).keyboardType(.numberPad)
+                        Section("Review Figure Details") {
+                            TextField("Character", text: $draft.name)
+                            TextField("Series", text: $draft.saga)
+                            TextField("Number", text: $draft.number)
+                            TextField("Year", text: $draft.year).keyboardType(.numberPad)
                             FigureSizePicker(size: $draft.size)
                         }
-                        Section("Variantes y stickers") {
-                            NavigationLink("Catálogo de stickers") { StickerReferenceGallery() }
+                        Section("Variants and Stickers") {
+                            NavigationLink("Sticker Catalog") { StickerReferenceGallery() }
                             if photo != nil {
-                                Button("Señalar otro en la foto", systemImage: "crop") {
+                                Button("Mark Another Sticker in the Photo", systemImage: "crop") {
                                     selectingStickerFromPhoto = true
                                     addingStickerSample = true
                                 }
@@ -142,8 +147,8 @@ struct FigureForm: View {
                                     if selected { draft.tags.insert(tag) } else { draft.tags.remove(tag) }
                                 }))
                             }
-                            TextField("Otro sticker", text: $stickerText).focused($stickerEntryFocused)
-                            Button("Añadir sticker") {
+                            TextField("Other Sticker", text: $stickerText).focused($stickerEntryFocused)
+                            Button("Add Sticker") {
                                 let value = stickerText.trimmingCharacters(in: .whitespacesAndNewlines)
                                 guard !value.isEmpty else { return }
                                 if let existing = variants.first(where: { $0.localizedCaseInsensitiveCompare(value) == .orderedSame }) {
@@ -154,26 +159,26 @@ struct FigureForm: View {
                                 }
                             }.disabled(stickerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         }
-                        Section("Detalles de stickers") {
+                        Section("Sticker Details") {
                             TextEditor(text: $draft.stickerDetails).frame(minHeight: 100)
-                            Text("Texto y logos detectados en la foto. Revisa las sugerencias antes de guardar.").font(.caption)
+                            Text("Review the text and logos detected in the photo before saving.").font(.caption)
                         }
-                        Text("Revisa los datos sugeridos y los stickers que no se vean en la foto.").font(.caption).foregroundStyle(.secondary)
-                        Button("Confirmar y escanear siguiente", systemImage: "checkmark.circle.fill") { save(next: true) }.buttonStyle(PopButtonStyle()).listRowBackground(Color.clear).disabled(!canSave)
-                        Button("Guardar este y terminar caja") { save(next: false) }.buttonStyle(PopButtonStyle(primary: false)).disabled(!canSave)
+                        Text("Check the suggested details and add any stickers the photo missed.").font(.caption).foregroundStyle(.secondary)
+                        Button("Save and Scan Next", systemImage: "checkmark.circle.fill") { save(next: true) }.buttonStyle(PopButtonStyle()).listRowBackground(Color.clear).disabled(!canSave)
+                        Button("Save and Finish Box") { save(next: false) }.buttonStyle(PopButtonStyle(primary: false)).disabled(!canSave)
                     } else {
-                        Button("Añadir manualmente") { draft.rawText = "Entrada manual" }
+                        Button("Add Manually") { draft.rawText = "Manual Entry" }
                     }
-                    Button("Terminar caja") { finish() }
+                    Button("Finish Box") { finish() }
                 } else {
-                    Section("¿Qué caja vas a armar?") {
+                    Section("Which Box Are You Packing?") {
                         ForEach(boxes) { candidate in
                             Button(candidate.name) {
                                 box = candidate
                                 Task { await openCamera() }
                             }
                         }
-                        Button("Crear caja", systemImage: "plus") { creatingBox = true }
+                        Button("Create Box", systemImage: "plus") { creatingBox = true }
                     }
                 }
                 if let error { Text(error).foregroundStyle(.red) }
@@ -182,17 +187,17 @@ struct FigureForm: View {
             }
             .popScreen()
             .disabled(lookingUp)
-            .navigationTitle(completed ? "Lote guardado" : "Armar caja")
-            .toolbar { Button("Cerrar") { if hasDraft { finishing = true } else { dismiss() } }.disabled(lookingUp) }
+            .navigationTitle(completed ? "Batch Saved" : "Pack Box")
+            .toolbar { Button("Close") { if hasDraft { finishing = true } else { dismiss() } }.disabled(lookingUp) }
             .interactiveDismissDisabled(hasDraft || lookingUp)
-            .confirmationDialog("Hay una figura sin guardar", isPresented: $finishing) {
-                Button("Guardar y terminar") { save(next: false) }.disabled(!canSave)
-                Button("Descartar esta figura y terminar", role: .destructive) { resetDraft(); completed = true }
-                Button("Seguir editando", role: .cancel) {}
+            .confirmationDialog("You Have an Unsaved Figure", isPresented: $finishing) {
+                Button("Save and Finish") { save(next: false) }.disabled(!canSave)
+                Button("Discard Figure and Finish", role: .destructive) { resetDraft(); completed = true }
+                Button("Keep Editing", role: .cancel) {}
             }
-            .alert("Ya tienes este número", isPresented: $confirmingDuplicate) {
-                Button("Guardar otro ejemplar") { save(next: continueAfterDuplicate, allowDuplicate: true) }
-                Button("Volver a revisar", role: .cancel) {}
+            .alert("You Already Have This Number", isPresented: $confirmingDuplicate) {
+                Button("Save Another Copy") { save(next: continueAfterDuplicate, allowDuplicate: true) }
+                Button("Review Again", role: .cancel) {}
             } message: { Text(duplicateMessage) }
             .task {
                 guard !initialized else { return }
@@ -219,12 +224,17 @@ struct FigureForm: View {
                 }
             }
             .sheet(isPresented: $catalog) {
-                FunkoCatalog(query: barcode, fallbackQuery: [draft.saga, draft.name, draft.number].filter { !$0.isEmpty }.joined(separator: " ")) { fields in
-                    draft.name = fields.name
-                    draft.saga = fields.saga
-                    draft.number = fields.number
-                    if fields.plus { draft.size = "Plus" }
+                FunkoCatalog(query: barcode,
+                             fallbackQuery: [draft.saga, draft.name, draft.number].filter { !$0.isEmpty }.joined(separator: " "),
+                             frontPhoto: photo, existingURL: URL(string: catalogURL), canImportDetails: true) { fields, image, importDetails in
+                    if importDetails {
+                        draft.name = fields.name
+                        draft.saga = fields.saga
+                        draft.number = fields.number
+                        if fields.plus { draft.size = "Plus" }
+                    }
                     catalogURL = fields.url
+                    officialImageData = image
                 }
             }
             .sheet(isPresented: $creatingBox) { BoxForm() }
@@ -234,7 +244,7 @@ struct FigureForm: View {
                     Task { await lookupBarcode() }
                 }
             }) {
-                PackageScanner(boxName: box?.name ?? "Caja", frontOnly: frontOnly, sealOnly: variantsOnly,
+                PackageScanner(boxName: box?.name ?? "Box", frontOnly: frontOnly, sealOnly: variantsOnly,
                                customStickerReferences: stickerSamples.map { StickerSampleReference(name: $0.name, matchWord: $0.matchWord, imageData: $0.imageData) }) { result, data, code in
                     if variantsOnly {
                         draft.tags.formUnion(result.tags)
@@ -244,7 +254,7 @@ struct FigureForm: View {
                         draft.stickerCandidates.removeAll { rescanned.contains($0.label) }
                         draft.stickerCandidates.append(contentsOf: result.stickerCandidates)
                         error = rescannedEdition || !result.tags.isDisjoint(with: PackageRecognition.editionSealTags)
-                            ? nil : "No se leyó Chase ni Glow. Acerca el sello, enfoca y evita reflejos."
+                            ? nil : "No Chase or Glow sticker detected. Move closer, focus, and avoid glare."
                         variantsOnly = false
                         scanning = false
                         return
@@ -255,7 +265,7 @@ struct FigureForm: View {
                         if !result.name.isEmpty { draft.name = result.name }
                         if !result.saga.isEmpty { draft.saga = result.saga }
                         if !result.number.isEmpty { draft.number = result.number }
-                        if result.size != "Por confirmar" { draft.size = result.size }
+                        if result.size != FigureSize.unspecified { draft.size = result.size }
                         draft.rawText = result.rawText
                         draft.tags.formUnion(result.tags)
                         seriesLogo = existingSeriesLogo ?? SeriesLogo.crop(data)
@@ -268,6 +278,7 @@ struct FigureForm: View {
                     }
                     barcode = code
                     catalogURL = ""
+                    officialImageData = nil
                     draft = result
                     photo = data
                     openCatalogAfterScan = true
@@ -286,20 +297,20 @@ struct FigureForm: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 6) {
-                Text("¿Es \(candidate.label)?").font(.headline)
+                Text("Is this \(candidate.label)?").font(.headline)
                 HStack {
-                    Button("Confirmar") { resolveSticker(candidate, as: candidate.label) }
-                    Menu("Corregir") {
-                        Menu("Elegir otro sticker") {
+                    Button("Confirm") { resolveSticker(candidate, as: candidate.label) }
+                    Menu("Correct") {
+                        Menu("Choose Another Sticker") {
                             ForEach(variants.filter { $0 != candidate.label }, id: \.self) { label in
                                 Button(label) { resolveSticker(candidate, as: label) }
                             }
                         }
-                        Button("Agregar al catálogo", systemImage: "camera") {
+                        Button("Add to Catalog", systemImage: "camera") {
                             stickerSampleCandidate = candidate
                             addingStickerSample = true
                         }
-                        Button("No es un sticker", role: .destructive) {
+                        Button("Not a Sticker", role: .destructive) {
                             resolveSticker(candidate, as: nil)
                         }
                     }
@@ -326,27 +337,27 @@ struct FigureForm: View {
             if let product = try await BarcodeLookup.shared.lookup(barcode) {
                 if draft.saga.isEmpty { draft.saga = PackageRecognition.recognizeSaga([product.title]) ?? "" }
                 barcodeDetails = [
-                    "Código: " + barcode,
-                    "Producto: " + product.title,
-                    product.brand.map { "Marca: " + $0 },
+                    "Barcode: " + barcode,
+                    "Product: " + product.title,
+                    product.brand.map { "Brand: " + $0 },
                     product.description,
-                    product.category.map { "Categoría: " + $0 },
-                    product.model.map { "Modelo: " + $0 }
+                    product.category.map { "Category: " + $0 },
+                    product.model.map { "Model: " + $0 }
                 ].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
                 catalogURL = product.officialURL?.absoluteString ?? ""
                 error = nil
             } else {
-                barcodeDetails = "Código: " + barcode + "\nSin coincidencia en el catálogo."
-                error = "Código sin coincidencia. Puedes buscar en Funko o completar los datos."
+                barcodeDetails = "Barcode: " + barcode + "\nNo catalog match."
+                error = "No barcode match. Search on Funko.com or enter the details manually."
             }
         } catch {
-            barcodeDetails = "Código: " + barcode + "\nConsulta no disponible. Puedes reintentar más tarde."
+            barcodeDetails = "Barcode: " + barcode + "\nLookup unavailable. Try again later."
         }
         lookingUp = false
         frontOnly = true
         await openCamera()
     }
-    private func resetDraft() { logoWasAdjusted = false; seriesLogo = nil; variantsOnly = false; barcodeDetails = ""; frontOnly = false; draft = PackageRecognition(); reviewedStickerCount = 0; confirmedStickerCount = 0; photo = nil; stickerText = ""; barcode = ""; catalogURL = "" }
+    private func resetDraft() { logoWasAdjusted = false; seriesLogo = nil; variantsOnly = false; barcodeDetails = ""; frontOnly = false; draft = PackageRecognition(size: FigureSize.standard); reviewedStickerCount = 0; confirmedStickerCount = 0; photo = nil; stickerText = ""; barcode = ""; catalogURL = ""; officialImageData = nil }
     private func finish() { if hasDraft { finishing = true } else { completed = true } }
     private var existingSeriesLogo: Data? {
         let key = SeriesLogo.sagaIdentity(draft.saga)
@@ -365,9 +376,9 @@ struct FigureForm: View {
             if !sagaKey.isEmpty && SeriesLogo.sagaIdentity(figure.saga) == sagaKey { return true }
             return seriesLogo.map { $0 == figure.seriesLogoData } ?? false
         }) {
-            let location = existing.box?.name ?? "Sin caja"
+            let location = existing.box?.name ?? "No Box"
             let stickers = existing.tags.isEmpty ? "" : " · " + existing.tags.joined(separator: ", ")
-            duplicateMessage = "\(existing.name) #\(existing.number) · \(location)\(stickers). Guarda otro ejemplar si es una copia o una variante distinta."
+            duplicateMessage = "\(existing.name) #\(existing.number) · \(location)\(stickers). Save another copy if this is a duplicate or a different variant."
             continueAfterDuplicate = next
             confirmingDuplicate = true
             return
@@ -379,7 +390,8 @@ struct FigureForm: View {
         figure.stickerDetails = draft.stickerDetails
         figure.barcode = barcode
         figure.barcodeDetails = barcodeDetails
-        figure.catalogURL = catalogURL
+        figure.catalogURL = catalogURL.isEmpty ? nil : catalogURL
+        figure.officialImageData = officialImageData
         context.insert(figure)
         do {
             try context.save()
@@ -389,17 +401,17 @@ struct FigureForm: View {
             if next { Task { await openCamera() } } else { completed = true }
         } catch {
             context.delete(figure)
-            self.error = "No se pudo guardar. Tu captura sigue aquí. \(error.localizedDescription)"
+            self.error = "Couldn't save. Your scan is still here. \(error.localizedDescription)"
         }
     }
     @MainActor private func openCamera() async {
         guard DataScannerViewController.isSupported else {
-            error = "Este dispositivo no admite el escáner. Usa Añadir manualmente."
+            error = "This device doesn't support scanning. Use Add Manually."
             return
         }
         let granted = await AVCaptureDevice.requestAccess(for: .video)
         guard granted, DataScannerViewController.isAvailable else {
-            error = "Activa el permiso de cámara en Ajustes para escanear."
+            error = "Allow camera access in Settings to scan."
             return
         }
         error = nil
@@ -467,14 +479,14 @@ struct FigureForm: View {
                 result.addVariantEvidence(from: sealText)
                 if !result.hasEditionSeal, !result.hasPieceCountSeal,
                    VisualStickerRecognition.detectsChaseBadge(in: front, region: sealRegion) {
-                    result.addEditionSeal("Chase", detail: "Sello Chase detectado por su diseño")
+                    result.addEditionSeal("Chase", detail: "Chase sticker identified by its design")
                 }
             }
             let visual = VisualStickerRecognition.recognize(data: data, text: observations, sealRegion: sealRegion,
                                                              customReferences: customStickerReferences)
             let visualSeals = visual.labels.intersection(PackageRecognition.editionSealTags)
             if let seal = visualSeals.first, visualSeals.count == 1, seal != "Chase" || !result.hasPieceCountSeal {
-                result.addEditionSeal(seal, detail: "Sello \(seal) detectado por su diseño")
+                result.addEditionSeal(seal, detail: "\(seal) sticker identified by its design")
             }
             result.tags.formUnion(visual.labels.subtracting(PackageRecognition.editionSealTags))
             var candidates = visual.candidates.filter {
@@ -520,7 +532,7 @@ struct FigureForm: View {
                 result.stickerCandidates.append(candidate)
             }
             let otherVisualDetails = visual.details.split(separator: "\n").filter { line in
-                !PackageRecognition.editionSealTags.contains { line.hasPrefix("Logo visual: \($0) ") }
+                !PackageRecognition.editionSealTags.contains { line.hasPrefix("Visual match: \($0) ") }
             }.joined(separator: "\n")
             let visualDetails = result.hasEditionSeal && visual.labels.isEmpty ? "" : otherVisualDetails
             result.stickerDetails = [result.stickerDetails, visualDetails].filter { !$0.isEmpty }.joined(separator: "\n\n")
@@ -611,6 +623,7 @@ struct PackageScanner: View {
     @StateObject private var camera = PhotoCapture()
     @State private var result = PackageRecognition()
     @State private var capturedFront: UIImage?
+    @State private var normalizedGuide: CGRect?
     @State private var photoRequest = 0
     @State private var capturing = false
     @State private var delivered = false
@@ -622,45 +635,45 @@ struct PackageScanner: View {
             VStack(spacing: 12) {
                 if frontOnly || skippedBarcode {
                     GeometryReader { geometry in
-                        let guide = CameraFraming.guide(in: geometry.size)
+                        let guide = CameraFraming.guide(in: geometry.size, normalized: normalizedGuide)
                         ZStack {
                             Color.black
                             if let capturedFront {
                                 Image(uiImage: capturedFront)
                                     .resizable().scaledToFit()
                                     .frame(width: guide.width, height: guide.height)
+                                    .position(x: guide.midX, y: guide.midY)
                             } else if UIImagePickerController.isSourceTypeAvailable(.camera) {
                                 FrontPhotoCamera(
                                     request: photoRequest,
+                                    normalizedGuide: normalizedGuide,
                                     onImage: { capturedFront = $0 },
-                                    onError: { error = "No se pudo tomar la foto. Intenta de nuevo." }
+                                    onError: { error = "Couldn't take the photo. Try again." }
                                 )
                             } else {
-                                ContentUnavailableView("Cámara no disponible", systemImage: "camera")
+                                ContentUnavailableView("Camera Unavailable", systemImage: "camera")
                             }
-                            RoundedRectangle(cornerRadius: 10)
-                                .strokeBorder(PopTheme.mint, lineWidth: 3)
-                                .frame(width: guide.width, height: guide.height)
-                                .allowsHitTesting(false)
-                                .accessibilityHidden(true)
+                            if capturedFront == nil, UIImagePickerController.isSourceTypeAvailable(.camera) {
+                                CameraGuide(viewport: geometry.size, normalizedGuide: $normalizedGuide)
+                            }
                         }.clipped()
                     }
                     Group {
                         if let capturedFront {
                             HStack {
-                                Button("Repetir") { self.capturedFront = nil; error = nil }
+                                Button("Retake") { self.capturedFront = nil; error = nil }
                                 Spacer()
-                                Button("Usar foto") { Task { await processPhoto(capturedFront) } }
+                                Button("Use Photo") { Task { await processPhoto(capturedFront) } }
                                     .buttonStyle(.borderedProminent)
                             }.disabled(capturing)
                         } else if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                            Button("Tomar foto", systemImage: "camera.fill") {
+                            Button("Take Photo", systemImage: "camera.fill") {
                                 error = nil
                                 photoRequest += 1
                             }.buttonStyle(PopButtonStyle())
                         }
                     }.frame(height: 54).padding(.horizontal)
-                    Text("Encaja el frente del Funko dentro del rectángulo.")
+                    Text("Fit the frame around the front of the Funko box.")
                         .font(.caption)
                         .opacity(capturedFront == nil ? 1 : 0)
                         .accessibilityHidden(capturedFront != nil)
@@ -671,24 +684,24 @@ struct PackageScanner: View {
                         camera.scanner?.stopScanning()
                         AudioServicesPlaySystemSound(1057)
                         UINotificationFeedbackGenerator().notificationOccurred(.success)
-                        UIAccessibility.post(notification: .announcement, argument: "Código leído. Voltea el producto para fotografiar el frente.")
-                        var draft = PackageRecognition()
-                        draft.rawText = "Código escaneado"
+                        UIAccessibility.post(notification: .announcement, argument: "Barcode scanned. Turn the package around to photograph the front.")
+                        var draft = PackageRecognition(size: FigureSize.standard)
+                        draft.rawText = "Barcode Scanned"
                         onCapture(draft, nil, code)
                     }, onUpdate: { result = $0 }, onError: { error = $0 })
-                    Text("Apunta al código de barras.")
-                    Button("Continuar con foto frontal") {
+                    Text("Point the camera at the barcode.")
+                    Button("Continue to Front Photo") {
                         camera.scanner?.stopScanning()
                         skippedBarcode = true
                     }
                 }
                 if frontOnly || skippedBarcode {
-                    ProgressView("Leyendo la foto…").opacity(capturing ? 1 : 0)
+                    ProgressView("Analyzing Photo…").opacity(capturing ? 1 : 0)
                         .accessibilityHidden(!capturing)
                 }
                 if let error { Text(error).foregroundStyle(.red).padding() }
             }.navigationTitle(boxName)
-                .toolbar { Button("Volver a la caja") { dismiss() }.disabled(capturing) }
+                .toolbar { Button("Back to Box") { dismiss() }.disabled(capturing) }
                 .interactiveDismissDisabled(capturing)
         }
     }
@@ -703,7 +716,7 @@ struct PackageScanner: View {
             delivered = true
             onCapture(recognized, data, barcode)
         } catch {
-            self.error = "No se pudo leer la foto. Puedes volver a tomarla. \(error.localizedDescription)"
+            self.error = "Couldn't read the photo. You can take it again. \(error.localizedDescription)"
         }
         capturing = false
     }
@@ -750,24 +763,25 @@ struct LivePackageScanner: UIViewControllerRepresentable {
 
 struct FigureSizePicker: View {
     @Binding var size: String
-    private static let sizes = ["Por confirmar", "Estándar", "Plus", "6 pulgadas",
-                                "10 pulgadas", "18 pulgadas", "Multipack", "Otro"]
 
     private var standardSize: Binding<String> {
         Binding(
-            get: { Self.sizes.contains(size) ? size : "Otro" },
+            get: {
+                let displaySize = FigureSize.displayName(size)
+                return FigureSize.options.contains(displaySize) ? displaySize : FigureSize.other
+            },
             set: { size = $0 }
         )
     }
 
     var body: some View {
-        Picker("Tamaño o formato", selection: standardSize) {
-            ForEach(Self.sizes, id: \.self) { Text($0) }
+        Picker("Size or Format", selection: standardSize) {
+            ForEach(FigureSize.options, id: \.self) { Text($0) }
         }
-        if standardSize.wrappedValue == "Otro" {
-            TextField("Tamaño personalizado", text: Binding(
-                get: { size == "Otro" ? "" : size },
-                set: { size = $0.isEmpty ? "Otro" : $0 }
+        if standardSize.wrappedValue == FigureSize.other {
+            TextField("Custom Size", text: Binding(
+                get: { FigureSize.displayName(size) == FigureSize.other ? "" : size },
+                set: { size = $0.isEmpty ? FigureSize.other : $0 }
             ))
         }
     }
