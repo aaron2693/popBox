@@ -140,7 +140,7 @@ struct FigureForm: View {
                                 startsCatalogWithPhoto = false
                                 catalog = true
                             }
-                            Button("Search by Photo", systemImage: "photo.magnifyingglass") {
+                            Button("Search by Photo in Funko Official", systemImage: "photo.magnifyingglass") {
                                 startsCatalogWithPhoto = true
                                 catalog = true
                             }

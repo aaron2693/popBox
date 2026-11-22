@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Photo search label
+
+- Renamed the photo search button on the new figure form to **Search by Photo in Funko Official**.
+
 ## 2026-11-22 · Choose a saved series logo
 
 - In **Search for This Logo**, select an existing logo for a new or saved figure. Similar logos appear first, and the rest of the collection stays available when visual matching misses a logo.

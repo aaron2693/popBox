@@ -7,7 +7,7 @@ PopBox is an iPhone app for cataloging a Funko Pop! collection and finding the b
 1. In **Boxes**, create a box, enter its location, and tap **Pack This Box**.
 2. Scan the barcode, then photograph the front of the package. Drag the frame's corners or sides to resize it, or drag the four-arrow icon to move the whole frame.
 3. Review the suggested character name, series, and box number. PopBox shows how many stickers it found and lets you confirm, correct, or dismiss each suggestion. You can mark stickers it missed directly on the photo.
-4. If you want to attach the official listing, tap **Find Listing on Funko.com** or **Search by Photo** to use the details read from the front of the package. Confirm the product and choose **Save Link and Official Photo** or **Save Link Only**. The photo you took stays with the figure, and the saved official image is available offline.
+4. If you want to attach the official listing, tap **Find Listing on Funko.com** or **Search by Photo in Funko Official** to use the details read from the front of the package. Confirm the product and choose **Save Link and Official Photo** or **Save Link Only**. The photo you took stays with the figure, and the saved official image is available offline.
 5. Save the figure and scan the next one. New figures start with **Standard** selected. The size picker also includes **Premium** and supports custom sizes.
 
 Open a saved figure to edit its details, update its photos or stickers, change its box, or open **View on Funko.com**. Use **Search by Logo** to browse related figures and **Sticker Catalog** to manage visual references. When deleting a box, you can keep its figures as **No Box**.
