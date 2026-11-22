@@ -299,7 +299,7 @@ struct StickerReferenceGallery: View {
                 }
             }
         }.popScreen().navigationTitle("Sticker Catalog")
-            .searchable(text: $query, prompt: "Search Stickers")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Stickers")
             .toolbar {
                 if selecting {
                     Button("Cancel") { selecting = false; selected.removeAll() }

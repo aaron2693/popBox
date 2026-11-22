@@ -245,6 +245,7 @@ private struct LogoGroupFigures: View {
 
 struct LogoLibrary: View {
     @Query private var figures: [Figure]
+    @State private var query = ""
     @State private var names: [Data: String] = [:]
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var source: Data?
@@ -266,12 +267,15 @@ struct LogoLibrary: View {
             if let error { Text(error).foregroundStyle(.red) }
             Section("Collection Logos") {
                 let groups = LogoGroup.make(from: figures, names: names)
+                    .filter { query.isEmpty || $0.title.localizedStandardContains(query) }
+                if !query.isEmpty { Text("\(groups.count) matches").font(.caption) }
                 ForEach(groups) { LogoGroupLink(group: $0, names: names) }
-                if groups.isEmpty {
+                if groups.isEmpty && query.isEmpty {
                     Text("Save a logo from a figure's front photo.")
                 }
             }
         }.popScreen().navigationTitle("Search by Logo")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Logo Names")
             .task(id: LogoGroup.samples(in: figures)) {
                 let recognized = await SeriesLogo.recognizedNames(in: LogoGroup.samples(in: figures))
                 if !Task.isCancelled { names = recognized }
@@ -333,6 +337,7 @@ struct LogoMatches: View {
     var onSelect: ((Data, String?) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @Query private var figures: [Figure]
+    @State private var query = ""
     @State private var names: [Data: String] = [:]
     @State private var rankedIDs: [LogoGroupID] = []
     @State private var loading = true
@@ -346,9 +351,15 @@ struct LogoMatches: View {
             Text(onSelect == nil ? "Series ranked by visual similarity." : "Choose an existing logo to use for this figure.")
                 .font(.caption)
             if loading { ProgressView("Comparing Logos…") }
-            if !loading && !failed { Text("\(rankedIDs.count) results").font(.caption) }
             if failed && onSelect == nil { Text("Couldn't compare the images. Try again.") }
             let groups = LogoGroup.make(from: figures, names: names)
+                .filter { query.isEmpty || $0.title.localizedStandardContains(query) }
+            if !query.isEmpty {
+                let count = onSelect == nil ? groups.filter { rankedIDs.contains($0.id) }.count : groups.count
+                Text("\(count) matches").font(.caption)
+            } else if !loading && !failed {
+                Text("\(rankedIDs.count) results").font(.caption)
+            }
             if let onSelect {
                 let ranked = rankedIDs.compactMap { id in groups.first { $0.id == id } }
                 let rankedSet = Set(rankedIDs)
@@ -373,6 +384,7 @@ struct LogoMatches: View {
                 if !loading && !failed && rankedIDs.isEmpty { Text("No logos to compare yet.") }
             }
         }.popScreen().navigationTitle("Logo Search Results")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Logo Names")
             .task(id: LogoGroup.samples(in: figures)) {
                 let recognized = await SeriesLogo.recognizedNames(in: LogoGroup.samples(in: figures))
                 guard !Task.isCancelled else { return }

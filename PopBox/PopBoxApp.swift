@@ -200,7 +200,7 @@ struct HomeView: View {
                         case .sticker: StickerImageSearch()
                         }
                     }
-                    .searchable(text: $query, prompt: "Character, Series, Number, or Variant")
+                    .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Character, Series, Number, or Variant")
                     .safeAreaInset(edge: .bottom) {
                         if selectingFigures {
                             HStack {
@@ -562,7 +562,7 @@ struct BoxDetail: View {
                 Text("\(inBox.count) Funkos")
             }
         }.popScreen().navigationTitle(box.name)
-            .searchable(text: $search, prompt: "Search This Box")
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search This Box")
             .toolbar { Button("Add", systemImage: "plus") { adding = true } }
             .sheet(isPresented: $adding) { FigureForm(initialBox: box) }
             .alert("Edit Location", isPresented: $editingLocation) {

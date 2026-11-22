@@ -91,7 +91,7 @@ struct HotWheelsGarage: View {
             }
             .popScreen()
             .navigationTitle("Hot Wheels")
-            .searchable(text: $query, prompt: "Model, Series, Variant, or Location")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Model, Series, Variant, or Location")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Collections", systemImage: "chevron.left", action: onCollections)

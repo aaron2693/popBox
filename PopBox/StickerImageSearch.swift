@@ -14,13 +14,14 @@ struct StickerImageSearch: View {
     @State private var loading = false
     @State private var matchedTags: Set<String> = []
     @State private var selectedTags: Set<String> = []
+    @State private var query = ""
 
     private var availableTags: [String] {
         let tags = PackageRecognition.stickerLabels + StickerReference.all.map(\.title) +
             samples.filter { !$0.isDeleted }.map(\.name) + figures.filter { !$0.isDeleted }.flatMap(\.tags)
         var seen: Set<String> = []
         return tags.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-            .filter { seen.insert($0.lowercased()).inserted }
+            .filter { seen.insert($0.lowercased()).inserted && (query.isEmpty || $0.localizedStandardContains(query)) }
     }
     @State private var error: String?
 
@@ -50,6 +51,7 @@ struct StickerImageSearch: View {
                 }
             }
             Section("Choose Stickers by Name") {
+                if !query.isEmpty { Text("\(availableTags.count) sticker names").font(.caption) }
                 if !selectedTags.isEmpty {
                     Button("Clear Selection") { selectedTags.removeAll() }
                 }
@@ -68,6 +70,7 @@ struct StickerImageSearch: View {
         }
         .popScreen()
         .navigationTitle("Search by Sticker")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Sticker Names")
         .task(id: picker) {
             guard let picker else { return }
             do {

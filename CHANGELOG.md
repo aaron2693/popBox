@@ -3,6 +3,7 @@
 ## 2026-11-22 · Search by sticker name
 
 - The **Image Search** menu in Collection opens either logo or sticker search.
+- Keep search fields visible while scrolling and filter logo and sticker names from their search screens.
 - In **Search by Sticker**, select one or more sticker names to find figures tagged with any of them.
 
 ## 2026-11-22 · Sticker catalog order
