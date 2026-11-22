@@ -44,7 +44,7 @@ import SwiftData
 
 @main struct PopBoxApp: App {
     var body: some Scene {
-        WindowGroup { CollectionLanding().tint(PopTheme.mint).preferredColorScheme(.dark) }
+        WindowGroup { PopBoxRoot().tint(PopTheme.mint).preferredColorScheme(.dark) }
             .modelContainer(for: [StorageBox.self, Figure.self, StickerSample.self, DieCastCar.self])
     }
 }
@@ -52,7 +52,7 @@ import SwiftData
 struct HomeView: View {
     private enum ImageSearchDestination: Hashable { case logo, sticker }
     @State private var imageSearchDestination: ImageSearchDestination?
-    let onCollections: () -> Void
+    var onCollections: (() -> Void)? = nil
     @Environment(\.modelContext) private var context
     @Query(sort: \StorageBox.name) private var boxes: [StorageBox]
     @Query(sort: \Figure.name) private var figures: [Figure]
@@ -67,11 +67,13 @@ struct HomeView: View {
     @State private var selectedBoxForDeletion: StorageBox?
     @State private var newFigure = false
     @State private var exporting = false
-    private var collectionsButton: some View {
-        Button(action: onCollections) {
-            Image(systemName: "square.grid.2x2")
+    @ViewBuilder private var collectionsButton: some View {
+        if let onCollections {
+            Button(action: onCollections) {
+                Image(systemName: "square.grid.2x2")
+            }
+            .accessibilityLabel("Collections")
         }
-        .accessibilityLabel("Collections")
     }
 
     private var visibleFigures: [Figure] {

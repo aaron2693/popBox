@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Funko launch and packing animation
+
+- Open directly to the Funko inventory, with the Hot Wheels garage temporarily hidden. The launch intro shows the PopBox logo, then a short packing animation.
+
 ## 2026-11-22 · Search by sticker name
 
 - The **Image Search** menu in Collection opens either logo or sticker search.

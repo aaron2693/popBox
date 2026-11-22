@@ -1,6 +1,6 @@
 # PopBox
 
-PopBox is an iPhone app for organizing Funko Pop! and Hot Wheels collections and finding where each item is stored. Choose a collection on the opening screen. Organize boxes by series, put figures from different series in the same box, or track figures that have no box.
+PopBox is an iPhone app for organizing Funko Pop! and Hot Wheels collections and finding where each item is stored. PopBox currently opens directly to the Funko inventory. The Hot Wheels garage is temporarily hidden in the app. Organize boxes by series, put figures from different series in the same box, or track figures that have no box.
 
 ## Add figures to your collection
 
