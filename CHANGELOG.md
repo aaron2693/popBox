@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Series logo status
+
+- After taking a front photo, **Series Logo** shows whether the logo is already in the collection or will be added when the figure is saved.
+
 ## 2026-11-22 · Adjustable logo crop
 
 - On **Crop Logo**, drag the four-arrow icon to move the crop frame and drag its sides or corners to resize it. The position and size sliders stay in sync with the frame and can also be adjusted manually.

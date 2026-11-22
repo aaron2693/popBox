@@ -109,8 +109,17 @@ struct FigureForm: View {
                         }
                         Button("Add or Update Front Photo") { variantsOnly = false; frontOnly = true; Task { await openCamera() } }
                         Section("Series Logo") {
-                            if let data = seriesLogo, let image = UIImage(data: data) {
+                            let savedLogo = existingSeriesLogo
+                            if let data = logoWasAdjusted ? seriesLogo : (savedLogo ?? seriesLogo),
+                               let image = UIImage(data: data) {
                                 Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 100)
+                                if savedLogo != nil {
+                                    Label("Logo already in your collection", systemImage: "checkmark.circle")
+                                        .foregroundStyle(PopTheme.mint)
+                                } else {
+                                    Label("New logo. It will be added when you save.", systemImage: "plus.circle")
+                                        .foregroundStyle(.secondary)
+                                }
                                 NavigationLink("Search for This Logo") { LogoMatches(reference: data) }
                             }
                             Button("Adjust Logo Crop") { editingLogo = true }.disabled(photo == nil)
@@ -281,7 +290,7 @@ struct FigureForm: View {
                         if result.size != FigureSize.unspecified { draft.size = result.size }
                         draft.rawText = result.rawText
                         draft.tags.formUnion(result.tags)
-                        seriesLogo = existingSeriesLogo ?? SeriesLogo.crop(data)
+                        seriesLogo = SeriesLogo.crop(data)
                         draft.stickerDetails = result.stickerDetails
                         reviewedStickerCount = 0
                         confirmedStickerCount = 0
@@ -292,6 +301,8 @@ struct FigureForm: View {
                     barcode = code
                     catalogURL = ""
                     officialImageData = nil
+                    seriesLogo = nil
+                    logoWasAdjusted = false
                     draft = result
                     photo = data
                     lookupBarcodeAfterScan = true
@@ -372,12 +383,18 @@ struct FigureForm: View {
     private func resetDraft() { logoWasAdjusted = false; seriesLogo = nil; variantsOnly = false; barcodeDetails = ""; frontOnly = false; draft = PackageRecognition(size: FigureSize.standard); reviewedStickerCount = 0; confirmedStickerCount = 0; photo = nil; stickerText = ""; barcode = ""; catalogURL = ""; officialImageData = nil }
     private func finish() { if hasDraft { finishing = true } else { completed = true } }
     private var existingSeriesLogo: Data? {
+        guard let seriesLogo else { return nil }
         let key = SeriesLogo.sagaIdentity(draft.saga)
-        guard !key.isEmpty else { return nil }
-        return savedFigures.first {
-            SeriesLogo.sagaIdentity($0.saga) == key && $0.seriesLogoData != nil
-        }?.seriesLogoData
+        return savedFigures.lazy.compactMap { figure -> Data? in
+            guard figure.modelContext != nil, !figure.isDeleted, let savedLogo = figure.seriesLogoData else { return nil }
+            if savedLogo == seriesLogo || (!key.isEmpty && SeriesLogo.sagaIdentity(figure.saga) == key) {
+                return savedLogo
+            }
+            return nil
+        }.first
     }
+
+    private var logoToSave: Data? { logoWasAdjusted ? seriesLogo : (existingSeriesLogo ?? seriesLogo) }
 
     private func save(next: Bool, allowDuplicate: Bool = false) {
         guard canSave else { return }
@@ -386,7 +403,7 @@ struct FigureForm: View {
         if !allowDuplicate, !numberKey.isEmpty, let existing = savedFigures.first(where: { figure in
             guard SeriesLogo.sagaKey(figure.number) == numberKey else { return false }
             if !sagaKey.isEmpty && SeriesLogo.sagaIdentity(figure.saga) == sagaKey { return true }
-            return seriesLogo.map { $0 == figure.seriesLogoData } ?? false
+            return logoToSave.map { $0 == figure.seriesLogoData } ?? false
         }) {
             let location = existing.box?.name ?? "No Box"
             let stickers = existing.tags.isEmpty ? "" : " · " + existing.tags.joined(separator: ", ")
@@ -398,7 +415,7 @@ struct FigureForm: View {
         let figure = Figure(name: draft.name.trimmingCharacters(in: .whitespacesAndNewlines), saga: draft.saga, number: draft.number, size: draft.size, tags: draft.tags.sorted(), box: box)
         figure.year = draft.year.trimmingCharacters(in: .whitespacesAndNewlines)
         figure.photoData = photo
-        figure.seriesLogoData = logoWasAdjusted ? seriesLogo : (existingSeriesLogo ?? seriesLogo)
+        figure.seriesLogoData = logoToSave
         figure.stickerDetails = draft.stickerDetails
         figure.barcode = barcode
         figure.barcodeDetails = barcodeDetails
