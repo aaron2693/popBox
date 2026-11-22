@@ -81,6 +81,11 @@ struct FunkoCatalog: View {
     @State private var resolvedQuery = ""
     @State private var directURL: URL?
     @State private var searchByPhoto = false
+    @State private var showingManualSearch = false
+    @State private var manualSearchText = ""
+    @State private var manualQuery: String?
+    @State private var browserRevision = UUID()
+    @FocusState private var manualSearchFocused: Bool
     @State private var loading = true
     @State private var lookupStatus = ""
     @State private var fields: CatalogFields?
@@ -92,25 +97,22 @@ struct FunkoCatalog: View {
     var body: some View {
         NavigationStack {
             VStack {
+                if showingManualSearch {
+                    HStack {
+                        TextField("Search Funko.com", text: $manualSearchText)
+                            .textFieldStyle(.roundedBorder)
+                            .focused($manualSearchFocused)
+                            .submitLabel(.search)
+                            .onSubmit(submitManualSearch)
+                        Button("Search", action: submitManualSearch)
+                            .disabled(manualSearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                    .padding(.horizontal)
+                }
                 if loading {
                     ProgressView("Finding the official listing…")
                 } else {
-                OfficialCatalogPage(query: searchByPhoto ? photoQuery : resolvedQuery, photoName: fallbackQuery,
-                                    series: expectedSeries, number: expectedNumber, directURL: searchByPhoto ? nil : directURL,
-                                    onPage: { title, text, url, image in
-                    imageData = nil
-                    imageLoading = false
-                    fields = CatalogFields.parse(title: title, text: text, url: url, image: image)
-                    imageUnavailable = fields != nil && fields?.imageURL == nil
-                    if let fields {
-                        status = expectedNumber.isEmpty || fields.number == expectedNumber
-                            ? "Check that the figure and number match your package."
-                            : "The listing shows box #\(fields.number), but the scan read #\(expectedNumber). Check the package before saving."
-                    } else {
-                        status = "Select a matching product or complete any verification requested by Funko."
-                    }
-                }, onError: { status = $0 })
-                    .id(searchByPhoto)
+                    catalogBrowser
                 }
                 if !lookupStatus.isEmpty { Text(lookupStatus).font(.caption).padding(.horizontal) }
                 Text(status).font(.caption).padding(.horizontal)
@@ -128,20 +130,29 @@ struct FunkoCatalog: View {
                             .font(.caption).padding(.horizontal)
                     }
                     if let imageData {
+                        Text("Is this the official photo you want to save?")
+                            .font(.subheadline)
                         Button("Save Link and Official Photo") { save(fields, image: imageData) }
                             .buttonStyle(PopButtonStyle()).padding(.horizontal)
                     }
-                    Button("Save Link Only") { save(fields, image: nil) }
-                        .padding(.bottom)
+                    HStack {
+                        Button("Save Link Only") { save(fields, image: nil) }
+                        if !showingManualSearch {
+                            Button("Search Manually", action: showManualSearch)
+                        }
+                    }
+                    .padding(.bottom)
                 }
             }.popScreen().navigationTitle("Funko Catalog")
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Back") { dismiss() } }
-                    if directURL != nil && !searchByPhoto && !photoQuery.isEmpty {
+                    if !showingManualSearch && directURL != nil && !searchByPhoto && !photoQuery.isEmpty {
                         ToolbarItem(placement: .primaryAction) {
                             Button("Search by Photo") {
                                 lookupStatus = "Searching by the text on the front."
                                 searchByPhoto = true
+                                resetCatalogPreview()
+                                browserRevision = UUID()
                             }
                         }
                     }
@@ -172,7 +183,7 @@ struct FunkoCatalog: View {
                     if resolvedQuery.isEmpty { resolvedQuery = query }
                     loading = false
                 }
-                .task(id: fields?.imageURL) {
+                .task(id: fields?.url) {
                     guard let fields, fields.imageURL != nil else {
                         imageUnavailable = fields != nil
                         return
@@ -190,6 +201,56 @@ struct FunkoCatalog: View {
                     }
                 }
         }
+    }
+
+    private var catalogBrowser: some View {
+        let revision = browserRevision
+        return OfficialCatalogPage(
+            query: manualQuery ?? (searchByPhoto ? photoQuery : resolvedQuery),
+            photoName: manualQuery == nil ? fallbackQuery : "",
+            series: expectedSeries,
+            number: expectedNumber,
+            directURL: manualQuery == nil && !searchByPhoto ? directURL : nil,
+            onPage: { title, text, url, image in
+                guard browserRevision == revision else { return }
+                let listing = CatalogFields.parse(title: title, text: text, url: url, image: image)
+                if fields?.url != listing?.url { resetCatalogPreview() }
+                fields = listing
+                if let listing {
+                    status = expectedNumber.isEmpty || listing.number == expectedNumber
+                        ? "Check that the figure and number match your package."
+                        : "The listing shows box #\(listing.number), but the scan read #\(expectedNumber). Check the package before saving."
+                } else {
+                    status = "Select a matching product or complete any verification requested by Funko."
+                }
+            },
+            onError: { if browserRevision == revision { status = $0 } }
+        )
+        .id(revision)
+    }
+
+    private func showManualSearch() {
+        manualSearchText = photoQuery.isEmpty ? resolvedQuery : photoQuery
+        showingManualSearch = true
+        manualSearchFocused = true
+    }
+
+    private func submitManualSearch() {
+        let term = manualSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return }
+        manualSearchFocused = false
+        resetCatalogPreview()
+        lookupStatus = ""
+        status = "Choose a product from the search results."
+        manualQuery = term
+        browserRevision = UUID()
+    }
+
+    private func resetCatalogPreview() {
+        fields = nil
+        imageData = nil
+        imageLoading = false
+        imageUnavailable = false
     }
 
     private var photoQuery: String {

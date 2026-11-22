@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Manual catalog search
+
+- Choose **Search Manually** from the official-photo confirmation to enter a new Funko.com search. Open a product from the results to review its official photo and confirm it before saving.
+
 ## 2026-11-22 · Front photo orientation
 
 - Choose **Vertical** or **Horizontal** above the front camera to match the box. The selected frame remains adjustable and determines the photo crop.
