@@ -254,45 +254,48 @@ struct StickerReferenceGallery: View {
             }
             if !query.isEmpty { Text("\(visibleSamples.count + builtIn.count) matches").font(.caption) }
             if let error { Text(error).foregroundStyle(.red) }
-            ForEach(builtIn) { reference in
-                HStack(spacing: 16) {
-                    Image(reference.id).resizable().scaledToFit().frame(width: 100, height: 90)
-                    Text(reference.title)
-                }.padding(.vertical, 6)
-            }
-            Section("About the References") {
-                Text("PopBox includes six reference photos and saves your own samples on this iPhone. Visual matching suggests similar designs and cannot verify authenticity.")
-                Link("Image Source", destination: URL(string: "https://www.ebay.com/itm/224598130852")!)
-            }
-            Section("My Stickers") {
-                ForEach(visibleSamples) { sample in
-                    HStack(spacing: 12) {
-                        if let image = UIImage(data: sample.imageData) {
-                            Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 8))
-                        }
-                        if selecting {
-                            Button {
-                                let id = sample.persistentModelID
-                                if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
-                            } label: {
-                                Label(sample.name, systemImage: selected.contains(sample.persistentModelID) ? "checkmark.circle.fill" : "circle")
+            if !visibleSamples.isEmpty {
+                Section("My Stickers") {
+                    ForEach(visibleSamples) { sample in
+                        HStack(spacing: 12) {
+                            if let image = UIImage(data: sample.imageData) {
+                                Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 8))
                             }
-                            .buttonStyle(.borderless)
-                        } else {
-                        VStack(alignment: .leading) {
-                            Text(sample.name).font(.headline)
-                            if !sample.matchWord.isEmpty { Text("OCR: \(sample.matchWord)").font(.caption).foregroundStyle(.secondary) }
+                            if selecting {
+                                Button {
+                                    let id = sample.persistentModelID
+                                    if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
+                                } label: {
+                                    Label(sample.name, systemImage: selected.contains(sample.persistentModelID) ? "checkmark.circle.fill" : "circle")
+                                }
+                                .buttonStyle(.borderless)
+                            } else {
+                            VStack(alignment: .leading) {
+                                Text(sample.name).font(.headline)
+                                if !sample.matchWord.isEmpty { Text("OCR: \(sample.matchWord)").font(.caption).foregroundStyle(.secondary) }
+                            }
+                            }
                         }
-                        }
-                    }
-                    .swipeActions {
-                        if !selecting {
-                            Button("Delete", role: .destructive) {
-                                selected = [sample.persistentModelID]
-                                confirming = true
+                        .swipeActions {
+                            if !selecting {
+                                Button("Delete", role: .destructive) {
+                                    selected = [sample.persistentModelID]
+                                    confirming = true
+                                }
                             }
                         }
                     }
+                }
+            }
+            if !builtIn.isEmpty {
+                Section("eBay References") {
+                    ForEach(builtIn) { reference in
+                        HStack(spacing: 16) {
+                            Image(reference.id).resizable().scaledToFit().frame(width: 100, height: 90)
+                            Text(reference.title)
+                        }.padding(.vertical, 6)
+                    }
+                    Link("Image Source", destination: URL(string: "https://www.ebay.com/itm/224598130852")!)
                 }
             }
         }.popScreen().navigationTitle("Sticker Catalog")

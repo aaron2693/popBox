@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Sticker catalog order
+
+- Show **My Stickers** above the bundled **eBay References**. Hide the personal section when it has no results.
+
 ## 2026-11-22 · Sticker search shortcut
 
 - Open **Search by Sticker** directly from the Collection list.
