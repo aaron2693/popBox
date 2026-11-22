@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Shorter logo hold
+
+- Start the intro video one second after the PopBox logo appears.
+
 ## 2026-11-22 · Full-screen intro video
 
 - The Frieren intro plays as a bundled 24 fps video with interpolated motion and a full-screen background that preserves the framing in portrait.

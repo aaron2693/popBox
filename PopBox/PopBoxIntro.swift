@@ -45,7 +45,7 @@ struct PopBoxRoot: View {
         }
         .task {
             do {
-                try await Task.sleep(for: .seconds(2))
+                try await Task.sleep(for: .seconds(1))
                 guard !reduceMotion, let clip = Bundle.main.url(forResource: "PopBoxIntro", withExtension: "mp4") else {
                     finishIntro()
                     return
