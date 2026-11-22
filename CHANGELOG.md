@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Two-box intro continuity
+
+- Both boxes are visible from the first frame. Frieren packs and closes the left box before packing and closing the right box.
+
 ## 2026-11-22 · Smoother intro motion
 
 - Added four illustrated in-between poses to the Frieren intro and rendered the clip at 30 fps for smoother hand and box movements.
