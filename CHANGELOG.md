@@ -1,5 +1,11 @@
 # PopBox Changelog
 
+## 2026-11-22 · Sticker management and search counts
+
+- Box details show the total figure count. Searches show how many results matched.
+- The **Stickers** tab supports adding custom reference photos and deleting one or several custom references.
+- In **Collection → Image Search → Search by Sticker**, take a photo or choose an existing image to find tagged figures whose sticker references match the cropped image.
+
 ## 2026-11-22 · Camera search for series logos
 
 - In **Search by Logo → Search with an Image**, choose an image from Photos or take one with the movable, resizable camera frame. The selected crop is used to find matching logos in your collection.

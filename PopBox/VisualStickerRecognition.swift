@@ -87,7 +87,7 @@ enum VisualStickerRecognition {
         return false
     }
 
-    private static func featurePrint(_ image: CGImage) throws -> VNFeaturePrintObservation? {
+    static func featurePrint(_ image: CGImage) throws -> VNFeaturePrintObservation? {
         let request = VNGenerateImageFeaturePrintRequest()
         request.revision = VNGenerateImageFeaturePrintRequestRevision2
         request.imageCropAndScaleOption = .scaleFit
@@ -230,15 +230,31 @@ enum VisualStickerRecognition {
 
 struct StickerReferenceGallery: View {
     @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
     @Query(sort: \StickerSample.name) private var samples: [StickerSample]
     @State private var adding = false
+    @State private var selecting = false
+    @State private var selected: Set<PersistentIdentifier> = []
+    @State private var confirming = false
+    @State private var error: String?
+    @State private var query = ""
+
+    private var visibleSamples: [StickerSample] {
+        samples.filter {
+            !$0.isDeleted && (query.isEmpty || "\($0.name) \($0.matchWord)".localizedStandardContains(query))
+        }
+    }
+
+    private var builtIn: [StickerReference] {
+        StickerReference.all.filter { query.isEmpty || $0.title.localizedStandardContains(query) }
+    }
     var body: some View {
         List {
             Section {
                 Text("Each sticker has a reference photo for visual matching. The optional keyword helps text recognition. Review each suggestion before saving.")
             }
-            ForEach(StickerReference.all) { reference in
+            if !query.isEmpty { Text("\(visibleSamples.count + builtIn.count) matches").font(.caption) }
+            if let error { Text(error).foregroundStyle(.red) }
+            ForEach(builtIn) { reference in
                 HStack(spacing: 16) {
                     Image(reference.id).resizable().scaledToFit().frame(width: 100, height: 90)
                     Text(reference.title)
@@ -249,23 +265,64 @@ struct StickerReferenceGallery: View {
                 Link("Image Source", destination: URL(string: "https://www.ebay.com/itm/224598130852")!)
             }
             Section("My Stickers") {
-                ForEach(samples) { sample in
+                ForEach(visibleSamples) { sample in
                     HStack(spacing: 12) {
                         if let image = UIImage(data: sample.imageData) {
                             Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 8))
                         }
+                        if selecting {
+                            Button {
+                                let id = sample.persistentModelID
+                                if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
+                            } label: {
+                                Label(sample.name, systemImage: selected.contains(sample.persistentModelID) ? "checkmark.circle.fill" : "circle")
+                            }
+                            .buttonStyle(.borderless)
+                        } else {
                         VStack(alignment: .leading) {
                             Text(sample.name).font(.headline)
                             if !sample.matchWord.isEmpty { Text("OCR: \(sample.matchWord)").font(.caption).foregroundStyle(.secondary) }
                         }
+                        }
                     }
-                }.onDelete { offsets in
-                    for index in offsets { context.delete(samples[index]) }
-                    try? context.save()
+                    .swipeActions {
+                        if !selecting {
+                            Button("Delete", role: .destructive) {
+                                selected = [sample.persistentModelID]
+                                confirming = true
+                            }
+                        }
+                    }
                 }
             }
         }.popScreen().navigationTitle("Sticker Catalog")
-            .toolbar { Button("Add", systemImage: "plus") { adding = true } }
+            .searchable(text: $query, prompt: "Search Stickers")
+            .toolbar {
+                if selecting {
+                    Button("Cancel") { selecting = false; selected.removeAll() }
+                    Button("Delete Selected", systemImage: "trash", role: .destructive) { confirming = true }
+                        .disabled(selected.isEmpty)
+                } else {
+                    Button("Select", systemImage: "checkmark.circle") { selecting = true }
+                        .disabled(samples.isEmpty)
+                    Button("Add", systemImage: "plus") { adding = true }
+                }
+            }
+            .confirmationDialog("Delete \(selected.count) custom stickers?", isPresented: $confirming) {
+                Button("Delete", role: .destructive) {
+                    for sample in samples where selected.contains(sample.persistentModelID) { context.delete(sample) }
+                    do {
+                        try context.save()
+                        selected.removeAll()
+                        selecting = false
+                        error = nil
+                    } catch {
+                        context.rollback()
+                        self.error = error.localizedDescription
+                    }
+                }
+                Button("Cancel", role: .cancel) { if !selecting { selected.removeAll() } }
+            }
             .sheet(isPresented: $adding) { StickerSampleCaptureView() }
     }
 }

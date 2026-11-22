@@ -48,6 +48,9 @@ struct HotWheelsGarage: View {
                         .listRowBackground(Color.clear)
                 }
                 Section("Saved Cars") {
+                    if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text("\(visibleCars.count) matches").font(.caption)
+                    }
                     if visibleCars.isEmpty {
                         Text(query.isEmpty ? "Scan an example or add a car from your collection." : "No matching cars.")
                             .foregroundStyle(.secondary)

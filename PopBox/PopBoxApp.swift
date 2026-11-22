@@ -155,6 +155,9 @@ struct HomeView: View {
             }.tabItem { Label("Boxes", systemImage: "shippingbox") }
             NavigationStack {
                 List {
+                    if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text("\(visibleFigures.count) matches").font(.caption)
+                    }
                     ForEach(collectionSections) { group in
                         Section {
                             ForEach(group.figures.map(FigureListItem.init)) { item in
@@ -234,6 +237,8 @@ struct HomeView: View {
                         }
                     }
             }.tabItem { Label("Collection", systemImage: "square.stack.3d.up") }
+            NavigationStack { StickerReferenceGallery() }
+                .tabItem { Label("Stickers", systemImage: "tag") }
         }
         .sheet(isPresented: $exporting) { ExcelExportView() }
         .sheet(isPresented: $selectingBoxes) { BoxDeletionForm() }
@@ -528,13 +533,18 @@ struct BoxDetail: View {
                 }
                 if let locationError { Text(locationError).foregroundStyle(.red) }
             }
-            Section("Figures") {
-                let items = figures.filter { $0.modelContext != nil && !$0.isDeleted && $0.box == box && $0.matchesCollectionSearch(search) }
-                    .map(FigureListItem.init)
+            let inBox = figures.filter { $0.modelContext != nil && !$0.isDeleted && $0.box == box }
+            Section {
+                let items = inBox.filter { $0.matchesCollectionSearch(search) }.map(FigureListItem.init)
+                if !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text("\(items.count) matches").font(.caption)
+                }
                 if items.isEmpty && !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     ContentUnavailableView.search(text: search)
                 }
                 ForEach(items) { $0.listLink }
+            } header: {
+                Text("\(inBox.count) Funkos")
             }
         }.popScreen().navigationTitle(box.name)
             .searchable(text: $search, prompt: "Search This Box")

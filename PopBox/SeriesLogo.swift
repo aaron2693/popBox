@@ -52,6 +52,7 @@ enum SeriesLogo {
 
 struct LogoCropEditor: View {
     let data: Data
+    var isSticker = false
     let onSave: (Data) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var x = SeriesLogo.suggested.minX
@@ -89,7 +90,7 @@ struct LogoCropEditor: View {
                                 }
                             }
                     }
-                    Text("Fit the frame around the series logo.").font(.subheadline)
+                    Text(isSticker ? "Fit the frame around a single sticker." : "Fit the frame around the series logo.").font(.subheadline)
                     VStack(alignment: .leading) {
                         Text("Horizontal")
                         Slider(value: $x, in: 0...max(0.001, 1 - width))
@@ -115,7 +116,7 @@ struct LogoCropEditor: View {
                     if let preview {
                         Image(uiImage: preview).resizable().scaledToFit().frame(maxHeight: 100)
                     }
-                    Button("Save Logo") {
+                    Button(isSticker ? "Use Crop" : "Save Logo") {
                         guard let cropped = SeriesLogo.crop(data, rect: rect) else {
                             error = "Couldn't crop this image."
                             return
@@ -125,7 +126,7 @@ struct LogoCropEditor: View {
                     }.buttonStyle(PopButtonStyle())
                     if let error { Text(error).foregroundStyle(.red) }
                 }.padding()
-            }.popScreen().navigationTitle("Crop Logo")
+            }.popScreen().navigationTitle(isSticker ? "Crop Sticker" : "Crop Logo")
                 .toolbar { Button("Cancel") { dismiss() } }
                 .task(id: rect) {
                     let selection = rect
@@ -345,6 +346,7 @@ struct LogoMatches: View {
             Text(onSelect == nil ? "Series ranked by visual similarity." : "Choose an existing logo to use for this figure.")
                 .font(.caption)
             if loading { ProgressView("Comparing Logos…") }
+            if !loading && !failed { Text("\(rankedIDs.count) results").font(.caption) }
             if failed && onSelect == nil { Text("Couldn't compare the images. Try again.") }
             let groups = LogoGroup.make(from: figures, names: names)
             if let onSelect {
