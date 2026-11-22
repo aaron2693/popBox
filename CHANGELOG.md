@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Add stickers to saved figures
+
+- In a saved figure, add a sticker by name or create a photo reference from the existing package photo or camera. The sticker is applied to the figure and can be saved through **Save Changes**.
+
 ## 2026-11-22 · Funko launch and packing animation
 
 - Open directly to the Funko inventory, with the Hot Wheels garage temporarily hidden. The launch intro shows the PopBox logo, then a short packing animation.

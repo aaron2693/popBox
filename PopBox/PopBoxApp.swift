@@ -634,6 +634,7 @@ struct FigureDetail: View {
     @State private var editingLogo = false
     @State private var variantsOnly = false
     @State private var customSticker = ""
+    @State private var addingSticker = false
     @State private var error: String?
     var body: some View {
         if figure.modelContext != nil && !figure.isDeleted {
@@ -718,11 +719,9 @@ struct FigureDetail: View {
                     }))
                 }
                 TextField("Other Sticker", text: $customSticker)
-                Button("Add Sticker") {
-                    let value = customSticker.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !value.isEmpty && !figure.tags.contains(value) { figure.tags.append(value) }
-                    customSticker = ""
-                }
+                Button("Add Sticker by Name") { applySticker(customSticker) }
+                    .disabled(customSticker.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button("Add Sticker with Photo", systemImage: "camera") { addingSticker = true }
             }
             Button("Save Changes") {
                 do { try context.save(); dismiss() } catch { self.error = error.localizedDescription }
@@ -739,6 +738,11 @@ struct FigureDetail: View {
 
                 }.listRowBackground(PopTheme.card)
             }.popScreen().navigationTitle(figure.name)
+            .sheet(isPresented: $addingSticker) {
+                StickerSampleCaptureView(initialName: customSticker, frontPhoto: figure.photoData) { label in
+                    applySticker(label)
+                }
+            }
             .sheet(isPresented: $editingLogo) {
                 if let data = figure.photoData {
                     LogoCropEditor(data: data) { cropped in
@@ -809,6 +813,15 @@ struct FigureDetail: View {
                     do { try context.save(); dismiss() } catch { context.rollback(); self.error = error.localizedDescription }
                 }
             }
+    }
+
+    private func applySticker(_ value: String) {
+        let label = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !label.isEmpty else { return }
+        if !figure.tags.contains(where: { $0.localizedCaseInsensitiveCompare(label) == .orderedSame }) {
+            figure.tags.append(label)
+        }
+        customSticker = ""
     }
 
     private func setSigned(_ signed: Bool) {
