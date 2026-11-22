@@ -36,7 +36,7 @@ struct FigureForm: View {
     @State private var officialImageData: Data?
     @State private var catalog = false
     @State private var lookupBarcodeAfterScan = false
-    @State private var openCatalogAfterPhoto = false
+    @State private var startsCatalogWithPhoto = false
     @State private var frontOnly = false
     @State private var variantsOnly = false
     @State private var lookingUp = false
@@ -121,7 +121,15 @@ struct FigureForm: View {
                             Text("Barcode Details")
                             TextEditor(text: $barcodeDetails).frame(minHeight: 130)
                                 .accessibilityLabel("Barcode Details")
-                            Button("Find Listing on Funko.com") { catalog = true }
+                            Button("Find Listing on Funko.com") {
+                                startsCatalogWithPhoto = false
+                                catalog = true
+                            }
+                            Button("Search by Photo", systemImage: "photo.magnifyingglass") {
+                                startsCatalogWithPhoto = true
+                                catalog = true
+                            }
+                            .disabled(photo == nil || (draft.name.isEmpty && draft.number.isEmpty && draft.saga.isEmpty))
                             if let url = URL(string: catalogURL), CatalogFields.isProductPage(url) {
                                 Link("View on Funko.com", destination: url)
                             }
@@ -229,7 +237,8 @@ struct FigureForm: View {
             .sheet(isPresented: $catalog) {
                 FunkoCatalog(query: barcode,
                              fallbackQuery: draft.name, expectedSeries: draft.saga, expectedNumber: draft.number,
-                             frontPhoto: photo, existingURL: URL(string: catalogURL), canImportDetails: true) { fields, image, importDetails in
+                             frontPhoto: photo, existingURL: URL(string: catalogURL),
+                             startsWithPhotoSearch: startsCatalogWithPhoto, canImportDetails: true) { fields, image, importDetails in
                     if importDetails {
                         draft.name = fields.name
                         draft.saga = fields.saga
@@ -245,9 +254,7 @@ struct FigureForm: View {
                 if lookupBarcodeAfterScan {
                     lookupBarcodeAfterScan = false
                     Task { await lookupBarcode() }
-                } else if openCatalogAfterPhoto {
-                    openCatalogAfterPhoto = false
-                    catalog = true
+
                 }
             }) {
                 PackageScanner(boxName: box?.name ?? "Box", frontOnly: frontOnly, sealOnly: variantsOnly,
@@ -279,7 +286,6 @@ struct FigureForm: View {
                         reviewedStickerCount = 0
                         confirmedStickerCount = 0
                         draft.stickerCandidates = result.stickerCandidates
-                        openCatalogAfterPhoto = officialImageData == nil && (!draft.name.isEmpty || !draft.number.isEmpty)
                         scanning = false
                         return
                     }

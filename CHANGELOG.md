@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · On-demand photo search
+
+- After taking a front photo, PopBox stays on the figure form. Use **Search by Photo** below **Find Listing on Funko.com** to search using the recognized details without looking up the barcode.
+
 ## 2026-11-22 · Official listings, adjustable framing, and English interface
 
 - Open the Funko.com catalog from a new or saved figure. Use the barcode match when available, or search with the name, series, and number read from the package.

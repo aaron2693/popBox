@@ -374,6 +374,7 @@ struct FigureDetail: View {
     @State private var deleting = false
     @State private var takingPhoto = false
     @State private var showingCatalog = false
+    @State private var startsCatalogWithPhoto = false
     @State private var editingLogo = false
     @State private var variantsOnly = false
     @State private var customSticker = ""
@@ -400,7 +401,15 @@ struct FigureDetail: View {
                     Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 240)
                         .accessibilityLabel("Official Funko photo")
                 }
-                Button("Find Listing on Funko.com") { showingCatalog = true }
+                Button("Find Listing on Funko.com") {
+                    startsCatalogWithPhoto = false
+                    showingCatalog = true
+                }
+                Button("Search by Photo", systemImage: "photo.magnifyingglass") {
+                    startsCatalogWithPhoto = true
+                    showingCatalog = true
+                }
+                .disabled(figure.photoData == nil || (figure.name.isEmpty && figure.number.isEmpty && figure.saga.isEmpty))
             }
             Section("Series Logo") {
                 if let data = figure.seriesLogoData, let image = UIImage(data: data) {
@@ -472,7 +481,8 @@ struct FigureDetail: View {
                 FunkoCatalog(query: figure.barcode ?? "",
                              fallbackQuery: figure.name, expectedSeries: figure.saga, expectedNumber: figure.number,
                              frontPhoto: figure.photoData,
-                             existingURL: figure.catalogURL.flatMap { URL(string: $0) }) { fields, image, _ in
+                             existingURL: figure.catalogURL.flatMap { URL(string: $0) },
+                             startsWithPhotoSearch: startsCatalogWithPhoto) { fields, image, _ in
                     let previousURL = figure.catalogURL
                     let previousImage = figure.officialImageData
                     figure.catalogURL = fields.url

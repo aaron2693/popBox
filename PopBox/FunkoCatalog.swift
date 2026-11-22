@@ -74,6 +74,7 @@ struct FunkoCatalog: View {
     var expectedNumber = ""
     var frontPhoto: Data? = nil
     var existingURL: URL? = nil
+    var startsWithPhotoSearch = false
     var canImportDetails = false
     let onImport: (CatalogFields, Data?, Bool) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -147,6 +148,11 @@ struct FunkoCatalog: View {
                 }
                 .task {
                     resolvedQuery = photoQuery
+                    if startsWithPhotoSearch {
+                        lookupStatus = "Searching by the text on the front."
+                        loading = false
+                        return
+                    }
                     if let existingURL, CatalogFields.isProductPage(existingURL) {
                         directURL = existingURL
                         loading = false
