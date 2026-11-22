@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Illustrated anime intro
+
+- After the PopBox logo, an illustrated Frieren sequence shows her packing two Funkos and wiping her brow before the collection opens.
+
 ## 2026-11-22 · Add stickers to saved figures
 
 - In a saved figure, add a sticker by name or create a photo reference from the existing package photo or camera. The sticker is applied to the figure and can be saved through **Save Changes**.
