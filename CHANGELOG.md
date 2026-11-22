@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Edit box locations
+
+- Use **Edit Location** inside a Funko box to update or clear its storage location.
+
 ## 2026-11-22 · Box search and collection sections
 
 - Search the figures inside any box by character, series, number, size, or tag.

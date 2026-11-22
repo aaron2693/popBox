@@ -406,13 +406,25 @@ private struct FigureRow: View {
 
 struct BoxDetail: View {
     let box: StorageBox
+    @Environment(\.modelContext) private var context
     @Query(sort: \Figure.name) private var figures: [Figure]
     @State private var search = ""
     @State private var adding = false
+    @State private var editingLocation = false
+    @State private var locationDraft = ""
+    @State private var locationError: String?
     var body: some View {
         List {
             Button("Add New Funko", systemImage: "camera.fill") { adding = true }.buttonStyle(PopButtonStyle()).listRowBackground(Color.clear).listRowSeparator(.hidden)
-            Section("Location") { Text(box.location.isEmpty ? "No Location" : box.location) }
+            Section("Location") {
+                Text(box.location.isEmpty ? "No Location" : box.location)
+                Button("Edit Location", systemImage: "pencil") {
+                    locationDraft = box.location
+                    locationError = nil
+                    editingLocation = true
+                }
+                if let locationError { Text(locationError).foregroundStyle(.red) }
+            }
             Section("Figures") {
                 let items = figures.filter { $0.modelContext != nil && !$0.isDeleted && $0.box == box && $0.matchesCollectionSearch(search) }
                     .map(FigureListItem.init)
@@ -425,6 +437,23 @@ struct BoxDetail: View {
             .searchable(text: $search, prompt: "Search This Box")
             .toolbar { Button("Add", systemImage: "plus") { adding = true } }
             .sheet(isPresented: $adding) { FigureForm(initialBox: box) }
+            .alert("Edit Location", isPresented: $editingLocation) {
+                TextField("Location or Shelf", text: $locationDraft)
+                Button("Cancel", role: .cancel) {}
+                Button("Save", action: saveLocation)
+            }
+    }
+
+    private func saveLocation() {
+        guard box.modelContext != nil, !box.isDeleted else { return }
+        let previous = box.location
+        box.location = locationDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            try context.save()
+        } catch {
+            box.location = previous
+            locationError = "Couldn't save the location. " + error.localizedDescription
+        }
     }
 }
 
