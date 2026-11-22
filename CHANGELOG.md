@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Front photo orientation
+
+- Choose **Vertical** or **Horizontal** above the front camera to match the box. The selected frame remains adjustable and determines the photo crop.
+
 ## 2026-11-22 · On-demand photo search
 
 - After taking a front photo, PopBox stays on the figure form. Use **Search by Photo** below **Find Listing on Funko.com** to search using the recognized details without looking up the barcode.

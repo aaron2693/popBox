@@ -626,6 +626,13 @@ struct FigureForm: View {
 }
 
 struct PackageScanner: View {
+    private enum BoxOrientation: String, CaseIterable {
+        case vertical = "Vertical"
+        case horizontal = "Horizontal"
+
+        var aspectRatio: CGFloat { self == .vertical ? 0.72 : 1 / 0.72 }
+    }
+
     let boxName: String
     var frontOnly = false
     var sealOnly = false
@@ -636,6 +643,8 @@ struct PackageScanner: View {
     @State private var result = PackageRecognition()
     @State private var capturedFront: UIImage?
     @State private var normalizedGuide: CGRect?
+    @State private var boxOrientation = BoxOrientation.vertical
+    @State private var takingFrontPhoto = false
     @State private var photoRequest = 0
     @State private var capturing = false
     @State private var delivered = false
@@ -646,8 +655,21 @@ struct PackageScanner: View {
         NavigationStack {
             VStack(spacing: 12) {
                 if frontOnly || skippedBarcode {
+                    if !sealOnly {
+                        Picker("Box Orientation", selection: $boxOrientation) {
+                            ForEach(BoxOrientation.allCases, id: \.self) { orientation in
+                                Text(orientation.rawValue).tag(orientation)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .padding(.horizontal)
+                        .disabled(takingFrontPhoto || capturedFront != nil)
+                        .onChange(of: boxOrientation) { _, _ in normalizedGuide = nil }
+                    }
                     GeometryReader { geometry in
-                        let guide = CameraFraming.guide(in: geometry.size, normalized: normalizedGuide)
+                        let initial = CameraFraming.normalizedGuide(in: geometry.size, aspectRatio: boxOrientation.aspectRatio)
+                        let frame = normalizedGuide ?? initial
+                        let guide = CameraFraming.guide(in: geometry.size, normalized: frame)
                         ZStack {
                             Color.black
                             if let capturedFront {
@@ -658,15 +680,22 @@ struct PackageScanner: View {
                             } else if UIImagePickerController.isSourceTypeAvailable(.camera) {
                                 FrontPhotoCamera(
                                     request: photoRequest,
-                                    normalizedGuide: normalizedGuide,
-                                    onImage: { capturedFront = $0 },
-                                    onError: { error = "Couldn't take the photo. Try again." }
+                                    normalizedGuide: frame,
+                                    onImage: {
+                                        capturedFront = $0
+                                        takingFrontPhoto = false
+                                    },
+                                    onError: {
+                                        takingFrontPhoto = false
+                                        error = "Couldn't take the photo. Try again."
+                                    }
                                 )
                             } else {
                                 ContentUnavailableView("Camera Unavailable", systemImage: "camera")
                             }
                             if capturedFront == nil, UIImagePickerController.isSourceTypeAvailable(.camera) {
-                                CameraGuide(viewport: geometry.size, normalizedGuide: $normalizedGuide)
+                                CameraGuide(viewport: geometry.size, normalizedGuide: $normalizedGuide, initialGuide: initial)
+                                    .allowsHitTesting(!takingFrontPhoto)
                             }
                         }.clipped()
                     }
@@ -681,8 +710,9 @@ struct PackageScanner: View {
                         } else if UIImagePickerController.isSourceTypeAvailable(.camera) {
                             Button("Take Photo", systemImage: "camera.fill") {
                                 error = nil
+                                takingFrontPhoto = true
                                 photoRequest += 1
-                            }.buttonStyle(PopButtonStyle())
+                            }.buttonStyle(PopButtonStyle()).disabled(takingFrontPhoto)
                         }
                     }.frame(height: 54).padding(.horizontal)
                     Text("Fit the frame around the front of the Funko box.")

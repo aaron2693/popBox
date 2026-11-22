@@ -4,9 +4,16 @@ import SwiftUI
 import UIKit
 
 enum CameraFraming {
-    static func guide(in viewport: CGSize) -> CGRect {
-        let height = min(viewport.height * 0.72, viewport.width * 0.88 / 0.72)
-        let width = height * 0.72
+    static func normalizedGuide(in viewport: CGSize, aspectRatio: CGFloat) -> CGRect? {
+        guard viewport.width > 0, viewport.height > 0 else { return nil }
+        let guide = guide(in: viewport, aspectRatio: aspectRatio)
+        return CGRect(x: guide.minX / viewport.width, y: guide.minY / viewport.height,
+                      width: guide.width / viewport.width, height: guide.height / viewport.height)
+    }
+
+    private static func guide(in viewport: CGSize, aspectRatio: CGFloat = 0.72) -> CGRect {
+        let height = min(viewport.height * 0.72, viewport.width * 0.88 / aspectRatio)
+        let width = height * aspectRatio
         return CGRect(x: (viewport.width - width) / 2, y: (viewport.height - height) / 2,
                       width: width, height: height)
     }
