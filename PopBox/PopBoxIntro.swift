@@ -20,7 +20,7 @@ struct PopBoxRoot: View {
                             .shadow(color: .black.opacity(0.55), radius: 26, y: 12)
                             .frame(maxWidth: 460)
                             .padding(24)
-                            .accessibilityLabel("Frieren packs two Funkos, then wipes her brow.")
+                            .accessibilityLabel("Frieren packs two Funkos, wipes her brow, then opens her eyes and smiles.")
                     } else {
                         VStack(spacing: 16) {
                             Image("PopBoxHero").resizable().scaledToFit()
@@ -42,8 +42,8 @@ struct PopBoxRoot: View {
                 if !reduceMotion {
                     withAnimation(.easeInOut(duration: 0.18)) { showingScene = true }
                     try await Task.sleep(for: .milliseconds(140))
-                    withAnimation(.linear(duration: 3.0)) { progress = 1 }
-                    try await Task.sleep(for: .milliseconds(3250))
+                    withAnimation(.linear(duration: 3.5)) { progress = 1 }
+                    try await Task.sleep(for: .milliseconds(3950))
                 }
                 withAnimation(.easeOut(duration: 0.22)) { showingIntro = false }
             } catch {
@@ -62,16 +62,21 @@ private struct PackingAnimation: View, Animatable {
 
     var body: some View {
         Canvas { context, size in
-            let position = min(7, max(0, progress * 7.5))
+            let position = min(8, max(0, progress * 8.5))
             let index = Int(position)
-            let next = min(7, index + 1)
+            let next = min(8, index + 1)
             let blend = max(0, (position - Double(index) - 0.66) / 0.34)
             let firstSheet = context.resolve(Image("IntroFrieren"))
             let secondSheet = context.resolve(Image("IntroFrierenFinish"))
+            let smile = context.resolve(Image("IntroFrierenSmile"))
             func draw(_ frame: Int, opacity: Double) {
                 var layer = context
                 layer.opacity = opacity
                 layer.clip(to: Path(CGRect(origin: .zero, size: size)))
+                if frame == 8 {
+                    layer.draw(smile, in: CGRect(origin: .zero, size: size))
+                    return
+                }
                 let tile = frame % 4
                 let area = CGRect(x: -CGFloat(tile % 2) * size.width,
                                   y: -CGFloat(tile / 2) * size.height,

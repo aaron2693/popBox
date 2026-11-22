@@ -2,7 +2,7 @@
 
 ## 2026-11-22 · Illustrated anime intro
 
-- After the PopBox logo, an illustrated Frieren sequence shows her packing two Funkos and wiping her brow before the collection opens.
+- After the PopBox logo, an illustrated Frieren sequence shows her packing two Funkos, wiping her brow, and smiling with her eyes open before the collection opens.
 
 ## 2026-11-22 · Add stickers to saved figures
 
