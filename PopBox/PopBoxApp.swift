@@ -393,7 +393,7 @@ struct FigureDetail: View {
                 Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 300)
             }
             Section("Funko Catalog") {
-                if let savedURL = figure.catalogURL, let url = URL(string: savedURL), CatalogFields.isOfficialSite(url) {
+                if let savedURL = figure.catalogURL, let url = URL(string: savedURL), CatalogFields.isProductPage(url) {
                     Link("View on Funko.com", destination: url)
                 }
                 if let data = figure.officialImageData, let image = UIImage(data: data) {
@@ -470,7 +470,7 @@ struct FigureDetail: View {
             }
             .sheet(isPresented: $showingCatalog) {
                 FunkoCatalog(query: figure.barcode ?? "",
-                             fallbackQuery: [figure.saga, figure.name, figure.number].filter { !$0.isEmpty }.joined(separator: " "),
+                             fallbackQuery: figure.name, expectedSeries: figure.saga, expectedNumber: figure.number,
                              frontPhoto: figure.photoData,
                              existingURL: figure.catalogURL.flatMap { URL(string: $0) }) { fields, image, _ in
                     let previousURL = figure.catalogURL

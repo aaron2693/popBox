@@ -12,9 +12,7 @@ struct CatalogFields {
     var imageURL: URL?
 
     static func parse(title: String, text: String, url: String, image: String) -> Self? {
-        guard let address = URL(string: url), address.scheme == "https",
-              ["funko.com", "www.funko.com"].contains(address.host ?? ""),
-              address.path.range(of: #"/[^/]+/[^/]+\.html$"#, options: .regularExpression) != nil else { return nil }
+        guard let address = URL(string: url), isProductPage(address) else { return nil }
         func field(_ label: String) -> String {
             let pattern = NSRegularExpression.escapedPattern(for: label) + #"\s*:\s*([^\r\n]+)"#
             guard let expression = try? NSRegularExpression(pattern: pattern),
@@ -39,6 +37,10 @@ struct CatalogFields {
 
     static func isOfficialSite(_ url: URL) -> Bool {
         url.scheme == "https" && ["funko.com", "www.funko.com"].contains(url.host ?? "")
+    }
+
+    static func isProductPage(_ url: URL) -> Bool {
+        isOfficialSite(url) && url.path.range(of: #"/[^/]+/[0-9]+\.html$"#, options: .regularExpression) != nil
     }
 
     func officialImage() async throws -> Data {
@@ -68,6 +70,8 @@ struct CatalogFields {
 struct FunkoCatalog: View {
     let query: String
     let fallbackQuery: String
+    var expectedSeries = ""
+    var expectedNumber = ""
     var frontPhoto: Data? = nil
     var existingURL: URL? = nil
     var canImportDetails = false
@@ -75,6 +79,7 @@ struct FunkoCatalog: View {
     @Environment(\.dismiss) private var dismiss
     @State private var resolvedQuery = ""
     @State private var directURL: URL?
+    @State private var searchByPhoto = false
     @State private var loading = true
     @State private var lookupStatus = ""
     @State private var fields: CatalogFields?
@@ -87,15 +92,24 @@ struct FunkoCatalog: View {
         NavigationStack {
             VStack {
                 if loading {
-                    ProgressView("Looking up barcode…")
+                    ProgressView("Finding the official listing…")
                 } else {
-                OfficialCatalogPage(query: resolvedQuery, directURL: directURL, onPage: { title, text, url, image in
+                OfficialCatalogPage(query: searchByPhoto ? photoQuery : resolvedQuery, photoName: fallbackQuery,
+                                    series: expectedSeries, number: expectedNumber, directURL: searchByPhoto ? nil : directURL,
+                                    onPage: { title, text, url, image in
                     imageData = nil
                     imageLoading = false
                     fields = CatalogFields.parse(title: title, text: text, url: url, image: image)
                     imageUnavailable = fields != nil && fields?.imageURL == nil
-                    status = fields == nil ? "Select the product listing and complete any verification requested by Funko." : "Check that the figure and number match your package."
+                    if let fields {
+                        status = expectedNumber.isEmpty || fields.number == expectedNumber
+                            ? "Check that the figure and number match your package."
+                            : "The listing shows box #\(fields.number), but the scan read #\(expectedNumber). Check the package before saving."
+                    } else {
+                        status = "Select a matching product or complete any verification requested by Funko."
+                    }
                 }, onError: { status = $0 })
+                    .id(searchByPhoto)
                 }
                 if !lookupStatus.isEmpty { Text(lookupStatus).font(.caption).padding(.horizontal) }
                 Text(status).font(.caption).padding(.horizontal)
@@ -120,19 +134,29 @@ struct FunkoCatalog: View {
                         .padding(.bottom)
                 }
             }.popScreen().navigationTitle("Funko Catalog")
-                .toolbar { Button("Back") { dismiss() } }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Back") { dismiss() } }
+                    if directURL != nil && !searchByPhoto && !photoQuery.isEmpty {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Search by Photo") {
+                                lookupStatus = "Searching by the text on the front."
+                                searchByPhoto = true
+                            }
+                        }
+                    }
+                }
                 .task {
-                    resolvedQuery = fallbackQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if let existingURL, CatalogFields.isOfficialSite(existingURL) {
+                    resolvedQuery = photoQuery
+                    if let existingURL, CatalogFields.isProductPage(existingURL) {
                         directURL = existingURL
                         loading = false
                         return
                     }
                     do {
                         if let product = try await BarcodeLookup.shared.lookup(query) {
-                            resolvedQuery = product.title
+                            if resolvedQuery.isEmpty { resolvedQuery = product.title }
                             directURL = product.officialURL
-                            lookupStatus = "Barcode found on UPCitemdb: " + product.title
+                            lookupStatus = "Barcode match: " + product.title
                         } else {
                             lookupStatus = "No unique barcode match. Searching by the text on the front."
                         }
@@ -162,6 +186,11 @@ struct FunkoCatalog: View {
         }
     }
 
+    private var photoQuery: String {
+        let name = fallbackQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? [expectedSeries, expectedNumber].filter { !$0.isEmpty }.joined(separator: " ") : name
+    }
+
     private func photoPreview(_ data: Data, label: String) -> some View {
         VStack(spacing: 4) {
             if let image = UIImage(data: data) {
@@ -179,56 +208,133 @@ struct FunkoCatalog: View {
 
 struct OfficialCatalogPage: UIViewRepresentable {
     let query: String
+    let photoName: String
+    let series: String
+    let number: String
     let directURL: URL?
     let onPage: (String, String, String, String) -> Void
     let onError: (String) -> Void
-    func makeCoordinator() -> Coordinator { Coordinator(onPage: onPage, onError: onError) }
+
+    private var searchURL: URL {
+        var components = URLComponents(string: "https://funko.com/search/")!
+        components.queryItems = [URLQueryItem(name: "q", value: query),
+                                 URLQueryItem(name: "search-button", value: "")]
+        return components.url!
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(catalog: self)
+    }
+
     func makeUIView(context: Context) -> WKWebView {
         let web = WKWebView()
         web.navigationDelegate = context.coordinator
-        var components = URLComponents(string: "https://funko.com/search/")!
-        components.queryItems = [URLQueryItem(name: "q", value: query)]
-        web.load(URLRequest(url: directURL ?? components.url!))
+        web.load(URLRequest(url: directURL ?? searchURL))
         web.allowsBackForwardNavigationGestures = true
         return web
     }
+
     func updateUIView(_ view: WKWebView, context: Context) {}
+
     final class Coordinator: NSObject, WKNavigationDelegate {
-        let onPage: (String, String, String, String) -> Void
-        let onError: (String) -> Void
-        init(onPage: @escaping (String, String, String, String) -> Void, onError: @escaping (String) -> Void) {
-            self.onPage = onPage
-            self.onError = onError
-        }
+        private let catalog: OfficialCatalogPage
         private var activeNavigation: WKNavigation?
+        private var attemptedMatch = false
+        private var retriedSearch = false
+
+        init(catalog: OfficialCatalogPage) { self.catalog = catalog }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
             activeNavigation = navigation
-            onPage("", "", "", "")
+            catalog.onPage("", "", "", "")
         }
+
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            let url = webView.url?.absoluteString ?? ""
+            guard let url = webView.url, CatalogFields.isOfficialSite(url) else { return }
+            let isHome = url.path.isEmpty || url.path == "/" ||
+                url.path.range(of: #"^/[a-z]{2}/?$"#, options: .regularExpression) != nil
+            if isHome, !retriedSearch, !catalog.query.isEmpty {
+                retriedSearch = true
+                webView.load(URLRequest(url: catalog.searchURL))
+                return
+            }
+
             let script = """
                 (() => {
-                    const primary = Array.from(document.images).find(image =>
+                    const image = Array.from(document.images).find(image =>
                         (image.alt || '').toLowerCase().includes('hi-res view 1'));
                     const fallback = document.querySelector('meta[property="og:image"]')?.content;
                     return {
                         title: document.querySelector('h1')?.innerText || '',
                         text: document.body?.innerText || '',
-                        image: primary?.currentSrc || primary?.src || fallback || ''
+                        image: image?.closest('a[download]')?.href || image?.currentSrc || fallback || ''
                     };
                 })()
                 """
             webView.evaluateJavaScript(script) { [weak self, weak webView] value, error in
-                guard let self, self.activeNavigation === navigation,
-                      webView?.url?.absoluteString == url, error == nil,
+                guard let self, let webView, self.activeNavigation === navigation,
+                      webView.url == url, error == nil,
                       let page = value as? [String: String] else { return }
-                self.onPage(page["title"] ?? "", page["text"] ?? "", url, page["image"] ?? "")
+                self.catalog.onPage(page["title"] ?? "", page["text"] ?? "", url.absoluteString, page["image"] ?? "")
+                if url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/")).hasSuffix("search") {
+                    self.openMatchingResult(in: webView, navigation: navigation)
+                }
             }
         }
+
+        private func openMatchingResult(in webView: WKWebView, navigation: WKNavigation) {
+            guard !attemptedMatch, !catalog.photoName.isEmpty, !catalog.number.isEmpty else { return }
+            attemptedMatch = true
+            let script = #"""
+                const normalize = value => (value || '').normalize('NFKD').toLowerCase()
+                    .replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]/gu, '');
+                const numberKey = value => value.replace(/^0+(?=\d)/, '');
+                const nameKey = normalize(name);
+                const seriesKey = normalize(series);
+                const tiles = [...document.querySelectorAll('.product-tile .pdp-link a[href]')];
+                const matches = tiles.filter(link => {
+                    const title = normalize(link.textContent.replace(/^\s*Pop!\s*/i, ''));
+                    const license = normalize(link.closest('.product-tile')
+                        ?.querySelector('.product-license')?.textContent);
+                    return title.includes(nameKey) &&
+                        (!seriesKey || !license || license.includes(seriesKey) || seriesKey.includes(license)) &&
+                        new URL(link.href).hostname === location.hostname &&
+                        /\/\d+\.html$/.test(new URL(link.href).pathname);
+                });
+                if (!nameKey || matches.length === 0 || matches.length > 8) return '';
+                const links = [...new Set(matches.map(link => link.href))];
+                const verified = await Promise.all(links.map(async link => {
+                    try {
+                        const response = await fetch(link, { signal: AbortSignal.timeout(5000) });
+                        if (!response.ok || !/\/\d+\.html$/.test(new URL(response.url).pathname)) return '';
+                        const product = new DOMParser().parseFromString(await response.text(), 'text/html');
+                        const boxNumber = product.body.textContent.match(/\bbox\s+number\s*:\s*(\d+)\b/i)?.[1];
+                        return boxNumber && numberKey(boxNumber) === numberKey(number) ? response.url : '';
+                    } catch { return ''; }
+                }));
+                const exact = [...new Set(verified.filter(Boolean))];
+                return exact.length === 1 ? exact[0] : '';
+                """#
+            let arguments = ["name": catalog.photoName, "series": catalog.series, "number": catalog.number]
+            Task { @MainActor [weak self, weak webView] in
+                guard let webView,
+                      let value = try? await webView.callAsyncJavaScript(script, arguments: arguments,
+                                                                         in: nil, contentWorld: .page),
+                      let self, self.activeNavigation === navigation,
+                      let link = value as? String, let url = URL(string: link),
+                      CatalogFields.isProductPage(url) else { return }
+                webView.load(URLRequest(url: url))
+            }
+        }
+
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-            onError("Couldn't open Funko.com. You can keep your scanned details and try again later.")
+            guard activeNavigation === navigation, (error as NSError).code != NSURLErrorCancelled else { return }
+            if !retriedSearch, catalog.directURL != nil, !catalog.query.isEmpty {
+                retriedSearch = true
+                webView.load(URLRequest(url: catalog.searchURL))
+            } else {
+                catalog.onError("Couldn't open Funko.com. Your scanned details are still available.")
+            }
         }
     }
 }

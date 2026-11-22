@@ -35,7 +35,8 @@ struct FigureForm: View {
     @State private var catalogURL = ""
     @State private var officialImageData: Data?
     @State private var catalog = false
-    @State private var openCatalogAfterScan = false
+    @State private var lookupBarcodeAfterScan = false
+    @State private var openCatalogAfterPhoto = false
     @State private var frontOnly = false
     @State private var variantsOnly = false
     @State private var lookingUp = false
@@ -121,7 +122,9 @@ struct FigureForm: View {
                             TextEditor(text: $barcodeDetails).frame(minHeight: 130)
                                 .accessibilityLabel("Barcode Details")
                             Button("Find Listing on Funko.com") { catalog = true }
-                            if let url = URL(string: catalogURL) { Link("View on Funko.com", destination: url) }
+                            if let url = URL(string: catalogURL), CatalogFields.isProductPage(url) {
+                                Link("View on Funko.com", destination: url)
+                            }
                             if let officialImageData, let image = UIImage(data: officialImageData) {
                                 Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 160)
                                     .accessibilityLabel("Official Funko photo")
@@ -225,7 +228,7 @@ struct FigureForm: View {
             }
             .sheet(isPresented: $catalog) {
                 FunkoCatalog(query: barcode,
-                             fallbackQuery: [draft.saga, draft.name, draft.number].filter { !$0.isEmpty }.joined(separator: " "),
+                             fallbackQuery: draft.name, expectedSeries: draft.saga, expectedNumber: draft.number,
                              frontPhoto: photo, existingURL: URL(string: catalogURL), canImportDetails: true) { fields, image, importDetails in
                     if importDetails {
                         draft.name = fields.name
@@ -239,9 +242,12 @@ struct FigureForm: View {
             }
             .sheet(isPresented: $creatingBox) { BoxForm() }
             .sheet(isPresented: $scanning, onDismiss: {
-                if openCatalogAfterScan {
-                    openCatalogAfterScan = false
+                if lookupBarcodeAfterScan {
+                    lookupBarcodeAfterScan = false
                     Task { await lookupBarcode() }
+                } else if openCatalogAfterPhoto {
+                    openCatalogAfterPhoto = false
+                    catalog = true
                 }
             }) {
                 PackageScanner(boxName: box?.name ?? "Box", frontOnly: frontOnly, sealOnly: variantsOnly,
@@ -273,6 +279,7 @@ struct FigureForm: View {
                         reviewedStickerCount = 0
                         confirmedStickerCount = 0
                         draft.stickerCandidates = result.stickerCandidates
+                        openCatalogAfterPhoto = officialImageData == nil && (!draft.name.isEmpty || !draft.number.isEmpty)
                         scanning = false
                         return
                     }
@@ -281,7 +288,7 @@ struct FigureForm: View {
                     officialImageData = nil
                     draft = result
                     photo = data
-                    openCatalogAfterScan = true
+                    lookupBarcodeAfterScan = true
                     scanning = false
                 }
             }
@@ -344,7 +351,6 @@ struct FigureForm: View {
                     product.category.map { "Category: " + $0 },
                     product.model.map { "Model: " + $0 }
                 ].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
-                catalogURL = product.officialURL?.absoluteString ?? ""
                 error = nil
             } else {
                 barcodeDetails = "Barcode: " + barcode + "\nNo catalog match."
