@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Scan-and-pack intro
+
+- Frieren scans a Funko with her phone, packs that same figure, wipes her brow, and finishes with a smile.
+
 ## 2026-11-22 · Logo management
 
 - The **Logos** tab adds series logo photos and removes one or several logos while retaining their figures. Added logos are available in logo search and figure matching.

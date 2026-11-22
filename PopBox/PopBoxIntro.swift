@@ -24,7 +24,7 @@ struct PopBoxRoot: View {
                                 .overlay(.black.opacity(0.22))
                                 .accessibilityHidden(true)
                             IntroVideo(player: player, isLandscape: geometry.size.width > geometry.size.height)
-                                .accessibilityLabel("Frieren packs two Funkos, wipes her brow, then opens her eyes and smiles.")
+                                .accessibilityLabel("Frieren scans a Funko with her phone, packs it, wipes her brow, and smiles.")
                         } else {
                             VStack(spacing: 16) {
                                 Image("PopBoxHero").resizable().scaledToFit()
