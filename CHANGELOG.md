@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Separate box actions
+
+- **Select** and **New** on the Boxes screen have distinct icons and independent tap areas, so a tap only opens the intended action.
+
 ## 2026-11-22 · Edit box locations
 
 - Use **Edit Location** inside a Funko box to update or clear its storage location.

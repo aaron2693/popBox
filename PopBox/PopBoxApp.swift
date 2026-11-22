@@ -94,9 +94,25 @@ struct HomeView: View {
                         HStack {
                             Text("My Boxes").font(.title2.bold())
                             Spacer()
-                            Button("Select") { selectingBoxes = true }.disabled(boxes.isEmpty)
-                            Button("New", systemImage: "plus") { newBox = true }.font(.subheadline.bold())
+                            Button {
+                                selectingBoxes = true
+                            } label: {
+                                Label("Select", systemImage: "checkmark.circle")
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .disabled(boxes.isEmpty)
+                            Button {
+                                newBox = true
+                            } label: {
+                                Label("New", systemImage: "plus.circle")
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .font(.subheadline.bold())
                         }
+                        .buttonStyle(.borderless)
+                        .labelStyle(.titleAndIcon)
                     }.boxListRow()
                     ForEach(boxes.filter { $0.modelContext != nil && !$0.isDeleted }) { box in
                             NavigationLink { BoxDetail(box: box) } label: {
