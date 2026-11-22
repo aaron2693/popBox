@@ -1,5 +1,10 @@
 # PopBox Changelog
 
+## 2026-11-22 · Search by sticker name
+
+- The **Image Search** menu in Collection opens either logo or sticker search.
+- In **Search by Sticker**, select one or more sticker names to find figures tagged with any of them.
+
 ## 2026-11-22 · Sticker catalog order
 
 - Show **My Stickers** above the bundled **eBay References**. Hide the personal section when it has no results.

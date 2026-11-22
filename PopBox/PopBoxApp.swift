@@ -50,6 +50,8 @@ import SwiftData
 }
 
 struct HomeView: View {
+    private enum ImageSearchDestination: Hashable { case logo, sticker }
+    @State private var imageSearchDestination: ImageSearchDestination?
     let onCollections: () -> Void
     @Environment(\.modelContext) private var context
     @Query(sort: \StorageBox.name) private var boxes: [StorageBox]
@@ -159,10 +161,11 @@ struct HomeView: View {
                         Text("\(visibleFigures.count) matches").font(.caption)
                     }
                     if !selectingFigures {
-                        NavigationLink {
-                            StickerImageSearch()
+                        Menu {
+                            Button("Search by Logo", systemImage: "photo") { imageSearchDestination = .logo }
+                            Button("Search by Sticker", systemImage: "tag") { imageSearchDestination = .sticker }
                         } label: {
-                            Label("Search by Sticker", systemImage: "tag")
+                            Label("Image Search", systemImage: "photo.magnifyingglass")
                         }
                     }
                     ForEach(collectionSections) { group in
@@ -191,6 +194,12 @@ struct HomeView: View {
                         }
                     }
                     .navigationTitle("Collection")
+                    .navigationDestination(item: $imageSearchDestination) { destination in
+                        switch destination {
+                        case .logo: LogoLibrary()
+                        case .sticker: StickerImageSearch()
+                        }
+                    }
                     .searchable(text: $query, prompt: "Character, Series, Number, or Variant")
                     .safeAreaInset(edge: .bottom) {
                         if selectingFigures {
@@ -229,7 +238,6 @@ struct HomeView: View {
                                     .disabled(figures.isEmpty)
                             }
                             ToolbarItem(placement: .topBarLeading) { collectionsButton }
-                            ToolbarItem(placement: .topBarLeading) { NavigationLink("Search by Logo", destination: LogoLibrary()) }
                             ToolbarItem(placement: .topBarTrailing) {
                                 Menu {
                                     Picker("Collection Order", selection: $collectionOrder) {

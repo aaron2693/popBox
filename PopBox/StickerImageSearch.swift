@@ -13,11 +13,21 @@ struct StickerImageSearch: View {
     @State private var camera = false
     @State private var loading = false
     @State private var matchedTags: Set<String> = []
+    @State private var selectedTags: Set<String> = []
+
+    private var availableTags: [String] {
+        let tags = PackageRecognition.stickerLabels + StickerReference.all.map(\.title) +
+            samples.filter { !$0.isDeleted }.map(\.name) + figures.filter { !$0.isDeleted }.flatMap(\.tags)
+        var seen: Set<String> = []
+        return tags.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            .filter { seen.insert($0.lowercased()).inserted }
+    }
     @State private var error: String?
 
     private var matches: [Figure] {
-        figures.filter {
-            !$0.isDeleted && !Set($0.tags.map { $0.lowercased() }).isDisjoint(with: matchedTags)
+        let tags = selectedTags.isEmpty ? matchedTags : selectedTags
+        return figures.filter {
+            !$0.isDeleted && !Set($0.tags.map { $0.lowercased() }).isDisjoint(with: tags)
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
@@ -32,10 +42,27 @@ struct StickerImageSearch: View {
             if let error { Text(error).foregroundStyle(.red) }
             if loading {
                 ProgressView("Comparing Stickers…")
-            } else if reference != nil {
+            }
+            if !selectedTags.isEmpty || (reference != nil && !loading) {
                 Section("\(matches.count) matches") {
-                    if matches.isEmpty { Text("No figures with matching sticker references.").foregroundStyle(.secondary) }
+                    if matches.isEmpty { Text("No figures with matching stickers.").foregroundStyle(.secondary) }
                     ForEach(matches.map(FigureListItem.init)) { $0.listLink }
+                }
+            }
+            Section("Choose Stickers by Name") {
+                if !selectedTags.isEmpty {
+                    Button("Clear Selection") { selectedTags.removeAll() }
+                }
+                ForEach(availableTags, id: \.self) { name in
+                    let key = name.lowercased()
+                    let selected = selectedTags.contains(key)
+                    Button {
+                        if selected { selectedTags.remove(key) } else { selectedTags.insert(key) }
+                    } label: {
+                        Label(name, systemImage: selected ? "checkmark.circle.fill" : "circle")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
         }
@@ -70,6 +97,7 @@ struct StickerImageSearch: View {
             guard let reference else { return }
             loading = true
             matchedTags = []
+            selectedTags = []
             let custom = samples.filter { !$0.isDeleted }.map { ($0.name, $0.imageData) }
             let builtIn = StickerReference.all.compactMap { item in
                 UIImage(named: item.id)?.pngData().map { (item.title, $0) }
