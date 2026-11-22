@@ -1,5 +1,11 @@
 # PopBox Changelog
 
+## 2026-11-22 · Collection picker and Hot Wheels garage
+
+- Choose **Funkos** or **Hot Wheels** when opening PopBox, and return to the collection picker from either collection.
+- In Hot Wheels, scan a package with the camera, choose a sample from the Safari demo, or enter a car manually. Review the model, series, color or variant, box, and compartment before saving.
+- The garage stores cars and photos locally and supports search, editing, and deletion.
+
 ## 2026-11-22 · Signature review
 
 - PopBox looks for possible marker strokes or autograph labels in front photos. Confirm whether the figure is signed before applying the **Signed** tag. The manual **Signed** toggle remains available.

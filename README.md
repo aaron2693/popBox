@@ -1,6 +1,6 @@
 # PopBox
 
-PopBox is an iPhone app for cataloging a Funko Pop! collection and finding the box where each figure is stored. Organize boxes by series, put figures from different series in the same box, or track figures that have no box.
+PopBox is an iPhone app for organizing Funko Pop! and Hot Wheels collections and finding where each item is stored. Choose a collection on the opening screen. Organize boxes by series, put figures from different series in the same box, or track figures that have no box.
 
 ## Add figures to your collection
 
@@ -11,6 +11,12 @@ PopBox is an iPhone app for cataloging a Funko Pop! collection and finding the b
 5. Save the figure and scan the next one. New figures start with **Standard** selected. The size picker also includes **Premium** and supports custom sizes.
 
 Open a saved figure to edit its details, update its photos or stickers, change its box, or open **View on Funko.com**. Use **Search by Logo** to browse related figures and **Sticker Catalog** to manage visual references. When deleting a box, you can keep its figures as **No Box**.
+
+## Organize Hot Wheels
+
+Open **Hot Wheels → Add Car**. Take a front photo with **Scan Package**, use one of the demo samples, or enter the details manually. The camera can suggest a model and series from printed text. Review the model, series, color or variant, box, and compartment before saving.
+
+Tap a saved car to edit it, use the search field to find it by model or storage location, or swipe to delete it. The garage and its photos are stored locally.
 
 ## Export to Excel
 

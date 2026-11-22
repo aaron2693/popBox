@@ -43,12 +43,13 @@ import SwiftData
 
 @main struct PopBoxApp: App {
     var body: some Scene {
-        WindowGroup { HomeView().tint(PopTheme.mint).preferredColorScheme(.dark) }
-            .modelContainer(for: [StorageBox.self, Figure.self, StickerSample.self])
+        WindowGroup { CollectionLanding().tint(PopTheme.mint).preferredColorScheme(.dark) }
+            .modelContainer(for: [StorageBox.self, Figure.self, StickerSample.self, DieCastCar.self])
     }
 }
 
 struct HomeView: View {
+    let onCollections: () -> Void
     @Query(sort: \StorageBox.name) private var boxes: [StorageBox]
     @Query(sort: \Figure.name) private var figures: [Figure]
     @State private var query = ""
@@ -57,6 +58,13 @@ struct HomeView: View {
     @State private var selectedBoxForDeletion: StorageBox?
     @State private var newFigure = false
     @State private var exporting = false
+    private var collectionsButton: some View {
+        Button(action: onCollections) {
+            Image(systemName: "square.grid.2x2")
+        }
+        .accessibilityLabel("Collections")
+    }
+
     var filtered: [Figure] {
         figures.filter { $0.modelContext != nil && !$0.isDeleted && (query.isEmpty || "\($0.name) \($0.saga) \($0.number) \($0.tags.joined(separator: " "))".localizedStandardContains(query)) }
     }
@@ -100,6 +108,7 @@ struct HomeView: View {
                 }.listStyle(.plain).popScreen()
                 .navigationTitle("PopBox")
                 .toolbar {
+                    ToolbarItem(placement: .topBarLeading) { collectionsButton }
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Export to Excel", systemImage: "square.and.arrow.up") { exporting = true }
                     }
@@ -114,6 +123,7 @@ struct HomeView: View {
                     .navigationTitle("Collection")
                     .searchable(text: $query, prompt: "Character, Series, Number, or Variant")
                     .toolbar {
+                        ToolbarItem(placement: .topBarLeading) { collectionsButton }
                         ToolbarItem(placement: .topBarLeading) { NavigationLink("Search by Logo", destination: LogoLibrary()) }
                         ToolbarItem(placement: .topBarTrailing) { Button("Add Funko", systemImage: "plus") { newFigure = true } }
                     }
