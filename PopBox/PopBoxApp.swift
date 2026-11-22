@@ -167,8 +167,21 @@ struct HomeView: View {
                             Button("Search by Logo", systemImage: "photo") { imageSearchDestination = .logo }
                             Button("Search by Sticker", systemImage: "tag") { imageSearchDestination = .sticker }
                         } label: {
-                            Label("Image Search", systemImage: "photo.magnifyingglass")
+                            HStack(spacing: 12) {
+                                Image(systemName: "photo.magnifyingglass")
+                                    .foregroundStyle(PopTheme.mint)
+                                    .accessibilityHidden(true)
+                                Text("Image Search")
+                                Spacer(minLength: 12)
+                                Image(systemName: "chevron.down")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityHidden(true)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
+                        .menuStyle(.borderlessButton)
                     }
                     ForEach(collectionSections) { group in
                         Section {

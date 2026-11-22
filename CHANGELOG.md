@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Easier access to image search
+
+- **Image Search** in Collection shows a leading icon and opens when tapped anywhere in its row.
+
 ## 2026-11-22 · Two-box intro continuity
 
 - Both boxes are visible from the first frame. Frieren packs and closes the left box before packing and closing the right box.
