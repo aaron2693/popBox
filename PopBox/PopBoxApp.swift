@@ -65,6 +65,7 @@ struct HomeView: View {
     @State private var newBox = false
     @State private var selectingBoxes = false
     @State private var boxQuery = ""
+    @State private var openedBoxID: PersistentIdentifier?
     @State private var selectedBoxIDs: Set<PersistentIdentifier> = []
     @State private var confirmingBoxDeletion = false
     @State private var boxDeletionError: String?
@@ -202,6 +203,11 @@ struct HomeView: View {
             .listStyle(.plain)
             .popScreen()
             .navigationTitle("PopBox")
+            .navigationDestination(item: $openedBoxID) { id in
+                if let box = availableBoxes.first(where: { $0.persistentModelID == id }) {
+                    BoxDetail(box: box)
+                }
+            }
             .toolbar {
                 if !selectingBoxes {
                     ToolbarItem(placement: .topBarLeading) { collectionsButton }
@@ -288,8 +294,10 @@ struct HomeView: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(selected ? .isSelected : [])
         } else {
-            NavigationLink { BoxDetail(box: box) } label: {
-                boxCard(box, accessory: "chevron.right")
+            Button {
+                openedBoxID = box.persistentModelID
+            } label: {
+                boxCard(box, accessory: "chevron.right").contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .deleteSwipe {

@@ -3,6 +3,7 @@
 ## 2026-11-22 · Box search placement
 
 - Place the box name and location search field directly below **My Boxes**, above the first box.
+- Show a single navigation chevron inside each box card.
 
 ## 2026-11-22 · Inline box selection and search
 
