@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Inline box selection and search
+
+- Select multiple boxes directly on the Boxes screen. Search by box name or storage location without losing the selection.
+
 ## 2026-11-22 · Luffy pirate intro
 
 - Luffy scans and packs his Funko on the deck of the Thousand Sunny, then wipes his brow and smiles.

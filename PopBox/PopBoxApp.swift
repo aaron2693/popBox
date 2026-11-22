@@ -64,7 +64,10 @@ struct HomeView: View {
     @State private var figureDeletionError: String?
     @State private var newBox = false
     @State private var selectingBoxes = false
-    @State private var selectedBoxForDeletion: StorageBox?
+    @State private var boxQuery = ""
+    @State private var selectedBoxIDs: Set<PersistentIdentifier> = []
+    @State private var confirmingBoxDeletion = false
+    @State private var boxDeletionError: String?
     @State private var newFigure = false
     @State private var exporting = false
     @ViewBuilder private var collectionsButton: some View {
@@ -108,60 +111,65 @@ struct HomeView: View {
 
     var body: some View {
         TabView {
-            NavigationStack {
-                List {
-                    VStack(alignment: .leading, spacing: 20) {
-                        PopHero(figures: figures.count, boxes: boxes.count)
-                        Button("Scan and Save", systemImage: "barcode.viewfinder") { newFigure = true }
-                            .buttonStyle(PopButtonStyle())
-                        HStack {
-                            Text("My Boxes").font(.title2.bold())
-                            Spacer()
-                            Button {
-                                selectingBoxes = true
-                            } label: {
-                                Label("Select", systemImage: "checkmark.circle")
-                                    .frame(minHeight: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .disabled(boxes.isEmpty)
-                            Button {
-                                newBox = true
-                            } label: {
-                                Label("New", systemImage: "plus.circle")
-                                    .frame(minHeight: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .font(.subheadline.bold())
-                        }
-                        .buttonStyle(.borderless)
-                        .labelStyle(.titleAndIcon)
-                    }.boxListRow()
-                    ForEach(boxes.filter { $0.modelContext != nil && !$0.isDeleted }) { box in
-                            NavigationLink { BoxDetail(box: box) } label: {
-                                HStack(spacing: 16) {
-                                    Image(systemName: "shippingbox.fill").font(.title2).foregroundStyle(PopTheme.coral)
-                                        .frame(width: 52, height: 56).background(PopTheme.coral.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
-                                    VStack(alignment: .leading, spacing: 5) {
-                                        Text(box.name).font(.headline).foregroundStyle(.white)
-                                        Text(box.saga.isEmpty ? "Mixed Series" : box.saga).font(.subheadline).foregroundStyle(.secondary)
-                                        Text("\(figures.filter { $0.modelContext != nil && !$0.isDeleted && $0.box == box }.count) figures").font(.caption.bold()).foregroundStyle(PopTheme.mint)
-                                        if !box.location.isEmpty { Text(box.location).font(.caption).foregroundStyle(.secondary) }
-                                    }
-                                    Spacer(minLength: 0)
-                                    Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
-                                }.popCard()
-                            }.buttonStyle(.plain)
-                                .deleteSwipe { selectedBoxForDeletion = box }
-                                .boxListRow()
-                        }
-                        if boxes.isEmpty {
-                            ContentUnavailableView("No Boxes Yet", systemImage: "shippingbox", description: Text("Create a box to start scanning your collection."))
-                                .boxListRow()
-                        }
-                }.listStyle(.plain).popScreen()
-                .navigationTitle("PopBox")
-                .toolbar {
+            boxesTab.tabItem { Label("Boxes", systemImage: "shippingbox") }
+            collectionTab.tabItem { Label("Collection", systemImage: "square.stack.3d.up") }
+            NavigationStack { LogoLibrary(managing: true) }
+                .tabItem { Label("Logos", systemImage: "photo.on.rectangle") }
+            NavigationStack { StickerReferenceGallery() }
+                .tabItem { Label("Stickers", systemImage: "tag") }
+        }
+        .sheet(isPresented: $exporting) { ExcelExportView() }
+        .sheet(isPresented: $newBox) { BoxForm() }
+        .sheet(isPresented: $newFigure) { FigureForm() }
+    }
+
+    private var availableBoxes: [StorageBox] {
+        boxes.filter { $0.modelContext != nil && !$0.isDeleted }
+    }
+
+    private var visibleBoxes: [StorageBox] {
+        let term = boxQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        return availableBoxes.filter {
+            term.isEmpty || $0.name.localizedStandardContains(term) || $0.location.localizedStandardContains(term)
+        }
+    }
+
+    private var selectedBoxes: [StorageBox] {
+        availableBoxes.filter { selectedBoxIDs.contains($0.persistentModelID) }
+    }
+
+    private var figuresInSelectedBoxes: [Figure] {
+        figures.filter {
+            guard $0.modelContext != nil, !$0.isDeleted, let box = $0.box else { return false }
+            return selectedBoxIDs.contains(box.persistentModelID)
+        }
+    }
+
+    private var boxesTab: some View {
+        NavigationStack {
+            List {
+                boxListHeader.boxListRow()
+                if !boxQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text("\(visibleBoxes.count) matches").font(.caption).boxListRow()
+                }
+                ForEach(visibleBoxes) { box in
+                    boxListItem(box).boxListRow()
+                }
+                if availableBoxes.isEmpty {
+                    ContentUnavailableView("No Boxes Yet", systemImage: "shippingbox",
+                                           description: Text("Create a box and start scanning your collection."))
+                        .boxListRow()
+                }
+                if let boxDeletionError {
+                    Text(boxDeletionError).foregroundStyle(.red).boxListRow()
+                }
+            }
+            .listStyle(.plain)
+            .popScreen()
+            .navigationTitle("PopBox")
+            .searchable(text: $boxQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: "Box Name or Location")
+            .toolbar {
+                if !selectingBoxes {
                     ToolbarItem(placement: .topBarLeading) { collectionsButton }
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Export to Excel", systemImage: "square.and.arrow.up") { exporting = true }
@@ -170,20 +178,139 @@ struct HomeView: View {
                         Button("New Box", systemImage: "plus") { newBox = true }
                     }
                 }
-            }.tabItem { Label("Boxes", systemImage: "shippingbox") }
-            collectionTab.tabItem { Label("Collection", systemImage: "square.stack.3d.up") }
-            NavigationStack { LogoLibrary(managing: true) }
-                .tabItem { Label("Logos", systemImage: "photo.on.rectangle") }
-            NavigationStack { StickerReferenceGallery() }
-                .tabItem { Label("Stickers", systemImage: "tag") }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if selectingBoxes {
+                    HStack {
+                        Text("\(selectedBoxes.count) selected")
+                        Spacer()
+                        Button("Delete Selected", systemImage: "trash", role: .destructive) {
+                            confirmingBoxDeletion = true
+                        }
+                        .disabled(selectedBoxes.isEmpty)
+                    }
+                    .padding()
+                    .background(.bar)
+                }
+            }
+            .confirmationDialog("Delete Selected Boxes?", isPresented: $confirmingBoxDeletion, titleVisibility: .visible) {
+                if figuresInSelectedBoxes.isEmpty {
+                    Button("Delete Boxes", role: .destructive) { deleteSelectedBoxes(includingFigures: false) }
+                } else {
+                    Button("Delete Boxes and Keep Figures", role: .destructive) {
+                        deleteSelectedBoxes(includingFigures: false)
+                    }
+                    Button("Delete Boxes and Figures", role: .destructive) {
+                        deleteSelectedBoxes(includingFigures: true)
+                    }
+                }
+                Button("Cancel", role: .cancel) { if !selectingBoxes { selectedBoxIDs.removeAll() } }
+            } message: {
+                Text("You selected \(selectedBoxes.count) boxes containing \(figuresInSelectedBoxes.count) figures.")
+            }
         }
-        .sheet(isPresented: $exporting) { ExcelExportView() }
-        .sheet(isPresented: $selectingBoxes) { BoxDeletionForm() }
-        .sheet(item: $selectedBoxForDeletion) { box in
-            BoxDeletionForm(initialSelection: box.persistentModelID)
+    }
+
+    private var boxListHeader: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            if !selectingBoxes {
+                PopHero(figures: figures.count, boxes: boxes.count)
+                Button("Scan and Save", systemImage: "barcode.viewfinder") { newFigure = true }
+                    .buttonStyle(PopButtonStyle())
+            }
+            HStack {
+                Text("My Boxes").font(.title2.bold())
+                Spacer()
+                if selectingBoxes {
+                    Button("Cancel", action: endBoxSelection).frame(minHeight: 44)
+                } else {
+                    Button {
+                        selectedBoxIDs.removeAll()
+                        selectingBoxes = true
+                    } label: {
+                        Label("Select", systemImage: "checkmark.circle")
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .disabled(availableBoxes.isEmpty)
+                    Button {
+                        newBox = true
+                    } label: {
+                        Label("New", systemImage: "plus.circle")
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .font(.subheadline.bold())
+                }
+            }
+            .buttonStyle(.borderless)
+            .labelStyle(.titleAndIcon)
         }
-        .sheet(isPresented: $newBox) { BoxForm() }
-        .sheet(isPresented: $newFigure) { FigureForm() }
+    }
+
+    @ViewBuilder private func boxListItem(_ box: StorageBox) -> some View {
+        if selectingBoxes {
+            let id = box.persistentModelID
+            let selected = selectedBoxIDs.contains(id)
+            Button {
+                if selected { selectedBoxIDs.remove(id) } else { selectedBoxIDs.insert(id) }
+            } label: {
+                boxCard(box, accessory: selected ? "checkmark.circle.fill" : "circle")
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+        } else {
+            NavigationLink { BoxDetail(box: box) } label: {
+                boxCard(box, accessory: "chevron.right")
+            }
+            .buttonStyle(.plain)
+            .deleteSwipe {
+                selectedBoxIDs = [box.persistentModelID]
+                confirmingBoxDeletion = true
+            }
+        }
+    }
+
+    private func boxCard(_ box: StorageBox, accessory: String) -> some View {
+        HStack(spacing: 16) {
+            Image(systemName: "shippingbox.fill").font(.title2).foregroundStyle(PopTheme.coral)
+                .frame(width: 52, height: 56)
+                .background(PopTheme.coral.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+            VStack(alignment: .leading, spacing: 5) {
+                Text(box.name).font(.headline).foregroundStyle(.white)
+                Text(box.saga.isEmpty ? "Mixed Series" : box.saga).font(.subheadline).foregroundStyle(.secondary)
+                Text("\(figures.filter { $0.modelContext != nil && !$0.isDeleted && $0.box == box }.count) figures")
+                    .font(.caption.bold()).foregroundStyle(PopTheme.mint)
+                if !box.location.isEmpty { Text(box.location).font(.caption).foregroundStyle(.secondary) }
+            }
+            Spacer(minLength: 0)
+            Image(systemName: accessory)
+                .font(selectingBoxes ? .title3 : .caption.bold())
+                .foregroundStyle(selectingBoxes ? PopTheme.mint : Color.secondary)
+                .accessibilityHidden(true)
+        }
+        .popCard()
+    }
+
+    private func endBoxSelection() {
+        selectedBoxIDs.removeAll()
+        selectingBoxes = false
+    }
+
+    private func deleteSelectedBoxes(includingFigures: Bool) {
+        let targets = selectedBoxes
+        guard !targets.isEmpty else { return }
+        for figure in figuresInSelectedBoxes {
+            if includingFigures { context.delete(figure) } else { figure.box = nil }
+        }
+        for box in targets { context.delete(box) }
+        do {
+            try context.save()
+            boxDeletionError = nil
+            endBoxSelection()
+        } catch {
+            context.rollback()
+            boxDeletionError = "Couldn't delete the boxes. " + error.localizedDescription
+        }
     }
 
     private var collectionTab: some View {
@@ -375,73 +502,6 @@ extension View {
             if enabled {
                 Button(action: action) { Label("Delete", systemImage: "trash") }.tint(.red)
             }
-        }
-    }
-}
-
-struct BoxDeletionForm: View {
-    var initialSelection: PersistentIdentifier? = nil
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    @Query(sort: \StorageBox.name) private var boxes: [StorageBox]
-    @Query private var figures: [Figure]
-    @State private var selection: Set<PersistentIdentifier> = []
-    @State private var confirming = false
-    @State private var error: String?
-
-    private var selectedBoxes: [StorageBox] {
-        boxes.filter { selection.contains($0.persistentModelID) }
-    }
-
-    private var affectedFigures: [Figure] {
-        figures.filter { figure in
-            guard figure.modelContext != nil, !figure.isDeleted, let box = figure.box else { return false }
-            return selection.contains(box.persistentModelID)
-        }
-    }
-
-    var body: some View {
-        NavigationStack {
-            List {
-                ForEach(boxes.filter { initialSelection == nil || $0.persistentModelID == initialSelection }) { box in
-                    let id = box.persistentModelID
-                    Toggle(box.name, isOn: Binding(get: { selection.contains(id) }, set: { enabled in
-                        if enabled { selection.insert(id) } else { selection.remove(id) }
-                    }))
-                }
-                Button("Delete Selected Boxes", role: .destructive) { confirming = true }
-                    .disabled(selectedBoxes.isEmpty)
-                if let error { Text(error).foregroundStyle(.red) }
-            }.popScreen().navigationTitle(initialSelection == nil ? "Select Boxes" : "Delete Box")
-                .onAppear {
-                    if let initialSelection { selection.insert(initialSelection) }
-                }
-                .toolbar { Button("Cancel") { dismiss() } }
-                .confirmationDialog("Delete the Selected Boxes?", isPresented: $confirming, titleVisibility: .visible) {
-                    Button(affectedFigures.isEmpty ? "Delete Boxes" : "Delete Boxes and Keep Figures", role: .destructive) {
-                        deleteSelection(includingFigures: false)
-                    }
-                    if !affectedFigures.isEmpty {
-                        Button("Delete Boxes and Figures", role: .destructive) { deleteSelection(includingFigures: true) }
-                    }
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text("You selected \(selectedBoxes.count) boxes containing \(affectedFigures.count) figures.")
-                }
-        }
-    }
-
-    private func deleteSelection(includingFigures: Bool) {
-        for figure in affectedFigures {
-            if includingFigures { context.delete(figure) } else { figure.box = nil }
-        }
-        for box in selectedBoxes { context.delete(box) }
-        do {
-            try context.save()
-            dismiss()
-        } catch {
-            context.rollback()
-            self.error = "Couldn't delete the boxes. \(error.localizedDescription)"
         }
     }
 }
