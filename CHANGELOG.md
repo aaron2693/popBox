@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Full-screen intro video
+
+- The Frieren intro plays as a bundled 24 fps video with interpolated motion and a full-screen background that preserves the framing in portrait.
+
 ## 2026-11-22 · Illustrated anime intro
 
 - After the PopBox logo, an illustrated Frieren sequence shows her packing two Funkos, wiping her brow, and smiling with her eyes open before the collection opens.
