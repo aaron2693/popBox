@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Image Search in the Collection toolbar
+
+- **Image Search** now opens from an icon-and-text menu at the top left of Collection.
+
 ## 2026-11-22 · Easier access to image search
 
 - **Image Search** in Collection shows a leading icon and opens when tapped anywhere in its row.

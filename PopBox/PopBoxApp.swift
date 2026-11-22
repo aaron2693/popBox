@@ -76,6 +76,20 @@ struct HomeView: View {
         }
     }
 
+    private var imageSearchMenu: some View {
+        Menu {
+            Button("Search by Logo", systemImage: "photo") { imageSearchDestination = .logo }
+            Button("Search by Sticker", systemImage: "tag") { imageSearchDestination = .sticker }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "camera").accessibilityHidden(true)
+                Text("Image Search")
+                Image(systemName: "chevron.down").font(.caption2).accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+    }
+
     private var visibleFigures: [Figure] {
         figures.filter { $0.modelContext != nil && !$0.isDeleted && $0.matchesCollectionSearch(query) }
     }
@@ -157,116 +171,7 @@ struct HomeView: View {
                     }
                 }
             }.tabItem { Label("Boxes", systemImage: "shippingbox") }
-            NavigationStack {
-                List {
-                    if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Text("\(visibleFigures.count) matches").font(.caption)
-                    }
-                    if !selectingFigures {
-                        Menu {
-                            Button("Search by Logo", systemImage: "photo") { imageSearchDestination = .logo }
-                            Button("Search by Sticker", systemImage: "tag") { imageSearchDestination = .sticker }
-                        } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "photo.magnifyingglass")
-                                    .foregroundStyle(PopTheme.mint)
-                                    .accessibilityHidden(true)
-                                Text("Image Search")
-                                Spacer(minLength: 12)
-                                Image(systemName: "chevron.down")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                                    .accessibilityHidden(true)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                            .contentShape(Rectangle())
-                        }
-                        .menuStyle(.borderlessButton)
-                    }
-                    ForEach(collectionSections) { group in
-                        Section {
-                            ForEach(group.figures.map(FigureListItem.init)) { item in
-                                collectionRow(item).listRowBackground(PopTheme.card)
-                            }
-                        } header: {
-                            HStack {
-                                Label(group.title, systemImage: "shippingbox").font(.headline)
-                                Spacer()
-                                Text(group.figures.count.formatted()).font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                }
-                    .listStyle(.plain)
-                    .popScreen()
-                    .overlay {
-                        if figures.isEmpty {
-                            ContentUnavailableView("Your Collection Is Empty", systemImage: "square.stack.3d.up", description: Text("Tap + to add your first figure."))
-                        } else if visibleFigures.isEmpty {
-                            ContentUnavailableView.search(text: query)
-                        }
-                    }
-                    .navigationTitle("Collection")
-                    .navigationDestination(item: $imageSearchDestination) { destination in
-                        switch destination {
-                        case .logo: LogoLibrary()
-                        case .sticker: StickerImageSearch()
-                        }
-                    }
-                    .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Character, Series, Number, or Variant")
-                    .safeAreaInset(edge: .bottom) {
-                        if selectingFigures {
-                            HStack {
-                                Text("\(selectedFigures.count) selected")
-                                Spacer()
-                                Button("Delete Selected", systemImage: "trash", role: .destructive) {
-                                    confirmingFigureDeletion = true
-                                }
-                                .disabled(selectedFigures.isEmpty)
-                            }
-                            .padding()
-                            .background(.bar)
-                        }
-                    }
-                    .confirmationDialog("Delete Selected Funkos?", isPresented: $confirmingFigureDeletion, titleVisibility: .visible) {
-                        Button("Delete \(selectedFigures.count) Funkos", role: .destructive, action: deleteSelectedFigures)
-                        Button("Cancel", role: .cancel) {}
-                    }
-                    .alert("Couldn't Delete Selected Funkos", isPresented: Binding(
-                        get: { figureDeletionError != nil },
-                        set: { if !$0 { figureDeletionError = nil } }
-                    )) {
-                        Button("OK", role: .cancel) {}
-                    } message: {
-                        Text(figureDeletionError ?? "")
-                    }
-                    .toolbar {
-                        if selectingFigures {
-                            ToolbarItem(placement: .topBarLeading) {
-                                Button("Cancel", action: finishFigureSelection)
-                            }
-                        } else {
-                            ToolbarItem(placement: .topBarTrailing) {
-                                Button("Select", systemImage: "checkmark.circle") { selectingFigures = true }
-                                    .disabled(figures.isEmpty)
-                            }
-                            ToolbarItem(placement: .topBarLeading) { collectionsButton }
-                            ToolbarItem(placement: .topBarTrailing) {
-                                Menu {
-                                    Picker("Collection Order", selection: $collectionOrder) {
-                                        Text("Box Name").tag(CollectionOrder.byBox)
-                                        Text("Newest Scans First").tag(CollectionOrder.newestScans)
-                                    }
-                                } label: {
-                                    Label("Sort Collection", systemImage: "arrow.up.arrow.down")
-                                }
-                            }
-                            ToolbarItem(placement: .topBarTrailing) { Button("Add Funko", systemImage: "plus") { newFigure = true } }
-                        }
-                    }
-            }.tabItem { Label("Collection", systemImage: "square.stack.3d.up") }
+            collectionTab.tabItem { Label("Collection", systemImage: "square.stack.3d.up") }
             NavigationStack { StickerReferenceGallery() }
                 .tabItem { Label("Stickers", systemImage: "tag") }
         }
@@ -277,6 +182,99 @@ struct HomeView: View {
         }
         .sheet(isPresented: $newBox) { BoxForm() }
         .sheet(isPresented: $newFigure) { FigureForm() }
+    }
+
+    private var collectionTab: some View {
+        NavigationStack {
+            List {
+                if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text("\(visibleFigures.count) matches").font(.caption)
+                }
+                ForEach(collectionSections) { group in
+                    Section {
+                        ForEach(group.figures.map(FigureListItem.init)) { item in
+                            collectionRow(item).listRowBackground(PopTheme.card)
+                        }
+                    } header: {
+                        HStack {
+                            Label(group.title, systemImage: "shippingbox").font(.headline)
+                            Spacer()
+                            Text(group.figures.count.formatted()).font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+                .listStyle(.plain)
+                .popScreen()
+                .overlay {
+                    if figures.isEmpty {
+                        ContentUnavailableView("Your Collection Is Empty", systemImage: "square.stack.3d.up", description: Text("Tap + to add your first figure."))
+                    } else if visibleFigures.isEmpty {
+                        ContentUnavailableView.search(text: query)
+                    }
+                }
+                .navigationTitle("Collection")
+                .navigationDestination(item: $imageSearchDestination) { destination in
+                    switch destination {
+                    case .logo: LogoLibrary()
+                    case .sticker: StickerImageSearch()
+                    }
+                }
+                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Character, Series, Number, or Variant")
+                .safeAreaInset(edge: .bottom) {
+                    if selectingFigures {
+                        HStack {
+                            Text("\(selectedFigures.count) selected")
+                            Spacer()
+                            Button("Delete Selected", systemImage: "trash", role: .destructive) {
+                                confirmingFigureDeletion = true
+                            }
+                            .disabled(selectedFigures.isEmpty)
+                        }
+                        .padding()
+                        .background(.bar)
+                    }
+                }
+                .confirmationDialog("Delete Selected Funkos?", isPresented: $confirmingFigureDeletion, titleVisibility: .visible) {
+                    Button("Delete \(selectedFigures.count) Funkos", role: .destructive, action: deleteSelectedFigures)
+                    Button("Cancel", role: .cancel) {}
+                }
+                .alert("Couldn't Delete Selected Funkos", isPresented: Binding(
+                    get: { figureDeletionError != nil },
+                    set: { if !$0 { figureDeletionError = nil } }
+                )) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text(figureDeletionError ?? "")
+                }
+                .toolbar {
+                    if selectingFigures {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button("Cancel", action: finishFigureSelection)
+                        }
+                    } else {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Select", systemImage: "checkmark.circle") { selectingFigures = true }
+                                .disabled(figures.isEmpty)
+                        }
+                        ToolbarItem(placement: .topBarLeading) { collectionsButton }
+                        ToolbarItem(placement: .topBarLeading) { imageSearchMenu }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Menu {
+                                Picker("Collection Order", selection: $collectionOrder) {
+                                    Text("Box Name").tag(CollectionOrder.byBox)
+                                    Text("Newest Scans First").tag(CollectionOrder.newestScans)
+                                }
+                            } label: {
+                                Label("Sort Collection", systemImage: "arrow.up.arrow.down")
+                            }
+                        }
+                        ToolbarItem(placement: .topBarTrailing) { Button("Add Funko", systemImage: "plus") { newFigure = true } }
+                    }
+                }
+        }
     }
 
     private var selectedFigures: [Figure] {
