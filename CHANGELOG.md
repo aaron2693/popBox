@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Duplicate sticker preview
+
+- Saving a sticker with an existing name shows the saved reference and lets you replace it or create a separately named sticker.
+
 ## 2026-11-22 · Sticker management and search counts
 
 - Box details show the total figure count. Searches show how many results matched.

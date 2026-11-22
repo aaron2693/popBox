@@ -342,6 +342,8 @@ struct StickerSampleCaptureView: View {
     @State private var image: UIImage?
     @State private var cameraError = false
     @State private var saveError: String?
+    @State private var duplicate: StickerSample?
+    @State private var newStickerName = ""
 
     init(initialName: String = "", initialPhoto: Data? = nil, frontPhoto: Data? = nil,
          onSaved: @escaping (String) -> Void = { _ in }) {
@@ -398,6 +400,35 @@ struct StickerSampleCaptureView: View {
                     Button("Save") { save() }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || image == nil)
                 }
             }
+            .sheet(item: $duplicate) { existing in
+                NavigationStack {
+                    Form {
+                        Section("Existing Sticker") {
+                            Text(existing.name)
+                            if let preview = UIImage(data: existing.imageData) {
+                                Image(uiImage: preview).resizable().scaledToFit().frame(maxHeight: 220)
+                            }
+                        }
+                        Section {
+                            Button("Replace Existing Sticker", role: .destructive) {
+                                persist(name: existing.name, replacing: existing)
+                            }
+                        }
+                        Section("Create a New Sticker") {
+                            TextField("New Sticker Name", text: $newStickerName)
+                            Button("Create New Sticker") {
+                                persist(name: newStickerName.trimmingCharacters(in: .whitespacesAndNewlines))
+                            }
+                            .disabled(newStickerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                                      existingSticker(named: newStickerName) != nil)
+                        }
+                        if let saveError { Text(saveError).foregroundStyle(.red) }
+                    }
+                    .popScreen()
+                    .navigationTitle("Sticker Already Exists")
+                    .toolbar { Button("Cancel") { duplicate = nil } }
+                }
+            }
         }
     }
 
@@ -448,11 +479,35 @@ struct StickerSampleCaptureView: View {
                       width: width, height: height)
     }
 
+    private func existingSticker(named value: String) -> StickerSample? {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return samples.first {
+            !$0.isDeleted && $0.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                .localizedCaseInsensitiveCompare(trimmed) == .orderedSame
+        }
+    }
+
     private func save() {
-        guard let image, let data = image.jpegData(compressionQuality: 0.92) else { return }
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanName.isEmpty else { return }
+        saveError = nil
+        if let existing = existingSticker(named: cleanName) {
+            var suffix = 2
+            while existingSticker(named: "\(cleanName) (\(suffix))") != nil { suffix += 1 }
+            newStickerName = "\(cleanName) (\(suffix))"
+            duplicate = existing
+        } else {
+            persist(name: cleanName)
+        }
+    }
+
+    private func persist(name cleanName: String, replacing existing: StickerSample? = nil) {
+        guard let image, let data = image.jpegData(compressionQuality: 0.92) else { return }
+        guard existing != nil || existingSticker(named: cleanName) == nil else {
+            saveError = "Choose a different sticker name."
+            return
+        }
         let cleanWord = matchWord.trimmingCharacters(in: .whitespacesAndNewlines)
-        let existing = samples.first { $0.name.localizedCaseInsensitiveCompare(cleanName) == .orderedSame }
         let sample: StickerSample
         let oldSample = existing.map { (matchWord: $0.matchWord, imageData: $0.imageData) }
         if let existing {
@@ -465,6 +520,7 @@ struct StickerSampleCaptureView: View {
         }
         do {
             try context.save()
+            duplicate = nil
             onSaved(sample.name)
             dismiss()
         } catch {
