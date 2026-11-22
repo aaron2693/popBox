@@ -31,6 +31,7 @@ import SwiftData
     }
 }
 
+
 @Model final class StickerSample {
     var name: String
     var matchWord: String
@@ -373,6 +374,8 @@ struct FigureDetail: View {
     @Environment(\.dismiss) private var dismiss
     @State private var deleting = false
     @State private var takingPhoto = false
+    @State private var pendingSignatureReview = false
+    @State private var showingSignatureReview = false
     @State private var showingCatalog = false
     @State private var startsCatalogWithPhoto = false
     @State private var editingLogo = false
@@ -510,7 +513,12 @@ struct FigureDetail: View {
                     }
                 }
             }
-            .sheet(isPresented: $takingPhoto) {
+            .sheet(isPresented: $takingPhoto, onDismiss: {
+                if pendingSignatureReview {
+                    pendingSignatureReview = false
+                    showingSignatureReview = true
+                }
+            }) {
                 PackageScanner(boxName: figure.name, frontOnly: true, sealOnly: variantsOnly) { result, data, _ in
                     if variantsOnly {
                         figure.tags = PackageRecognition.mergingScanTags(result.tags, into: Set(figure.tags)).sorted()
@@ -526,12 +534,20 @@ struct FigureDetail: View {
                     if figure.saga.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         figure.saga = result.saga
                     }
+                    pendingSignatureReview = result.stickerCandidates.contains { $0.label == SignatureRecognition.tag }
                     figure.photoData = data
                     figure.stickerDetails = result.stickerDetails
                     figure.tags = PackageRecognition.mergingScanTags(result.tags, into: Set(figure.tags), replacingEditionSeal: true).sorted()
                     do { try context.save() } catch { self.error = error.localizedDescription }
                     takingPhoto = false
                 }
+            }
+            .alert("Is this Funko signed?", isPresented: $showingSignatureReview) {
+                Button("Yes, Signed") { setSigned(true) }
+                Button("Not Signed") { setSigned(false) }
+                Button("Decide Later", role: .cancel) {}
+            } message: {
+                Text("PopBox found a possible signature in the front photo.")
             }
             .confirmationDialog("Delete This Figure?", isPresented: $deleting) {
                 Button("Delete", role: .destructive) {
@@ -540,4 +556,18 @@ struct FigureDetail: View {
                 }
             }
     }
+
+    private func setSigned(_ signed: Bool) {
+        let previous = figure.tags
+        var tags = Set(previous)
+        if signed { tags.insert(SignatureRecognition.tag) } else { tags.remove(SignatureRecognition.tag) }
+        figure.tags = tags.sorted()
+        do {
+            try context.save()
+        } catch {
+            figure.tags = previous
+            self.error = error.localizedDescription
+        }
+    }
+
 }

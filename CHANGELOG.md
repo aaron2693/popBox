@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Signature review
+
+- PopBox looks for possible marker strokes or autograph labels in front photos. Confirm whether the figure is signed before applying the **Signed** tag. The manual **Signed** toggle remains available.
+
 ## 2026-11-22 · Photo search label
 
 - Renamed the photo search button on the new figure form to **Search by Photo in Funko Official**.

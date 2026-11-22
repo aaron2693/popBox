@@ -327,25 +327,34 @@ struct FigureForm: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 6) {
-                Text("Is this \(candidate.label)?").font(.headline)
-                HStack {
-                    Button("Confirm") { resolveSticker(candidate, as: candidate.label) }
-                    Menu("Correct") {
-                        Menu("Choose Another Sticker") {
-                            ForEach(variants.filter { $0 != candidate.label }, id: \.self) { label in
-                                Button(label) { resolveSticker(candidate, as: label) }
+                if candidate.label == SignatureRecognition.tag {
+                    Text("Is this Funko signed?").font(.headline)
+                    HStack {
+                        Button("Yes, Signed") { resolveSticker(candidate, as: SignatureRecognition.tag) }
+                        Button("Not Signed") { resolveSticker(candidate, as: nil) }
+                    }
+                    .buttonStyle(.borderless)
+                } else {
+                    Text("Is this \(candidate.label)?").font(.headline)
+                    HStack {
+                        Button("Confirm") { resolveSticker(candidate, as: candidate.label) }
+                        Menu("Correct") {
+                            Menu("Choose Another Sticker") {
+                                ForEach(variants.filter { $0 != candidate.label }, id: \.self) { label in
+                                    Button(label) { resolveSticker(candidate, as: label) }
+                                }
+                            }
+                            Button("Add to Catalog", systemImage: "camera") {
+                                stickerSampleCandidate = candidate
+                                addingStickerSample = true
+                            }
+                            Button("Not a Sticker", role: .destructive) {
+                                resolveSticker(candidate, as: nil)
                             }
                         }
-                        Button("Add to Catalog", systemImage: "camera") {
-                            stickerSampleCandidate = candidate
-                            addingStickerSample = true
-                        }
-                        Button("Not a Sticker", role: .destructive) {
-                            resolveSticker(candidate, as: nil)
-                        }
                     }
+                    .buttonStyle(.borderless)
                 }
-                .buttonStyle(.borderless)
             }
         }
     }
@@ -355,6 +364,8 @@ struct FigureForm: View {
         if let label {
             draft.tags.insert(label)
             confirmedStickerCount += 1
+        } else if candidate.label == SignatureRecognition.tag {
+            draft.tags.remove(SignatureRecognition.tag)
         }
         reviewedStickerCount += 1
         draft.stickerCandidates.removeFirst()
@@ -555,7 +566,21 @@ struct FigureForm: View {
                     }
                 }
                 candidates.append(contentsOf: textCandidates)
+                if !sealOnly {
+                    let signature = SignatureRecognition.possibleStroke(in: front)
+                        ?? observations.lazy.compactMap { observation -> StickerCandidate? in
+                            guard let text = observation.topCandidates(1).first?.string,
+                                  SignatureRecognition.hasTextEvidence(text) else { return nil }
+                            return VisualStickerRecognition.candidate(SignatureRecognition.tag, in: front,
+                                                                        region: observation.boundingBox)
+                        }.first
+                    if let signature { candidates.insert(signature, at: 0) }
+                }
             }
+            let signature = sealOnly ? nil : candidates.first { $0.label == SignatureRecognition.tag }
+            candidates.removeAll { $0.label == SignatureRecognition.tag }
+            result.tags.remove(SignatureRecognition.tag)
+            if let signature { result.stickerCandidates.append(signature) }
             let pendingLabels = Set(candidates.map(\.label))
             result.tags.subtract(pendingLabels)
             if pendingLabels.contains(where: { label in
@@ -563,7 +588,7 @@ struct FigureForm: View {
             }) {
                 result.tags.remove("Exclusive")
             }
-            for candidate in candidates where !result.stickerCandidates.contains(where: { $0.overlaps(candidate) }) {
+            for candidate in candidates where !result.stickerCandidates.contains(where: { $0.label != SignatureRecognition.tag && $0.overlaps(candidate) }) {
                 result.stickerCandidates.append(candidate)
             }
             let otherVisualDetails = visual.details.split(separator: "\n").filter { line in
