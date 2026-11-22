@@ -16,6 +16,7 @@ import SwiftData
     var number: String
     var size: String
     var year: String?
+    var lastScannedAt: Date?
     var tags: [String]
     @Attribute(.externalStorage) var photoData: Data?
     @Attribute(.externalStorage) var officialImageData: Data?
@@ -53,6 +54,7 @@ struct HomeView: View {
     @Query(sort: \StorageBox.name) private var boxes: [StorageBox]
     @Query(sort: \Figure.name) private var figures: [Figure]
     @State private var query = ""
+    @State private var collectionOrder = CollectionOrder.byBox
     @State private var newBox = false
     @State private var selectingBoxes = false
     @State private var selectedBoxForDeletion: StorageBox?
@@ -65,9 +67,22 @@ struct HomeView: View {
         .accessibilityLabel("Collections")
     }
 
-    var filtered: [Figure] {
-        figures.filter { $0.modelContext != nil && !$0.isDeleted && (query.isEmpty || "\($0.name) \($0.saga) \($0.number) \($0.tags.joined(separator: " "))".localizedStandardContains(query)) }
+    private var visibleFigures: [Figure] {
+        figures.filter { $0.modelContext != nil && !$0.isDeleted && $0.matchesCollectionSearch(query) }
     }
+
+    private var collectionSections: [CollectionSection] {
+        Dictionary(grouping: visibleFigures, by: { $0.box?.persistentModelID }).map { id, figures in
+            CollectionSection(id: id, title: figures.first?.box?.name ?? "No Box", figures: figures, order: collectionOrder)
+        }.sorted { first, second in
+            if collectionOrder == .newestScans, first.lastScan != second.lastScan {
+                return first.lastScan > second.lastScan
+            }
+            if (first.id == nil) != (second.id == nil) { return second.id == nil }
+            return first.title.localizedStandardCompare(second.title) == .orderedAscending
+        }
+    }
+
     var body: some View {
         TabView {
             NavigationStack {
@@ -118,13 +133,45 @@ struct HomeView: View {
                 }
             }.tabItem { Label("Boxes", systemImage: "shippingbox") }
             NavigationStack {
-                List { ForEach(filtered.map(FigureListItem.init)) { $0.listLink.listRowBackground(PopTheme.card) } }.popScreen()
-                    .overlay { if figures.isEmpty { ContentUnavailableView("Your Collection Is Empty", systemImage: "square.stack.3d.up", description: Text("Tap + to add your first figure.")) } }
+                List {
+                    ForEach(collectionSections) { group in
+                        Section {
+                            ForEach(group.figures.map(FigureListItem.init)) { $0.listLink.listRowBackground(PopTheme.card) }
+                        } header: {
+                            HStack {
+                                Label(group.title, systemImage: "shippingbox").font(.headline)
+                                Spacer()
+                                Text(group.figures.count.formatted()).font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
+                    .listStyle(.plain)
+                    .popScreen()
+                    .overlay {
+                        if figures.isEmpty {
+                            ContentUnavailableView("Your Collection Is Empty", systemImage: "square.stack.3d.up", description: Text("Tap + to add your first figure."))
+                        } else if visibleFigures.isEmpty {
+                            ContentUnavailableView.search(text: query)
+                        }
+                    }
                     .navigationTitle("Collection")
                     .searchable(text: $query, prompt: "Character, Series, Number, or Variant")
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) { collectionsButton }
                         ToolbarItem(placement: .topBarLeading) { NavigationLink("Search by Logo", destination: LogoLibrary()) }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Menu {
+                                Picker("Collection Order", selection: $collectionOrder) {
+                                    Text("Box Name").tag(CollectionOrder.byBox)
+                                    Text("Newest Scans First").tag(CollectionOrder.newestScans)
+                                }
+                            } label: {
+                                Label("Sort Collection", systemImage: "arrow.up.arrow.down")
+                            }
+                        }
                         ToolbarItem(placement: .topBarTrailing) { Button("Add Funko", systemImage: "plus") { newFigure = true } }
                     }
             }.tabItem { Label("Collection", systemImage: "square.stack.3d.up") }
@@ -136,6 +183,38 @@ struct HomeView: View {
         }
         .sheet(isPresented: $newBox) { BoxForm() }
         .sheet(isPresented: $newFigure) { FigureForm() }
+    }
+}
+
+private enum CollectionOrder {
+    case byBox
+    case newestScans
+}
+
+private struct CollectionSection: Identifiable {
+    let id: PersistentIdentifier?
+    let title: String
+    let figures: [Figure]
+    let lastScan: Date
+
+    init(id: PersistentIdentifier?, title: String, figures: [Figure], order: CollectionOrder) {
+        self.id = id
+        self.title = title
+        lastScan = figures.compactMap(\.lastScannedAt).max() ?? .distantPast
+        self.figures = figures.sorted { first, second in
+            if order == .newestScans, first.lastScannedAt != second.lastScannedAt {
+                return (first.lastScannedAt ?? .distantPast) > (second.lastScannedAt ?? .distantPast)
+            }
+            return first.name.localizedStandardCompare(second.name) == .orderedAscending
+        }
+    }
+}
+
+private extension Figure {
+    func matchesCollectionSearch(_ query: String) -> Bool {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return term.isEmpty || [name, saga, number, FigureSize.displayName(size), box?.name ?? "No Box"]
+            .joined(separator: " ").appending(" " + tags.joined(separator: " ")).localizedStandardContains(term)
     }
 }
 
@@ -327,18 +406,23 @@ private struct FigureRow: View {
 
 struct BoxDetail: View {
     let box: StorageBox
-    @Query private var figures: [Figure]
+    @Query(sort: \Figure.name) private var figures: [Figure]
+    @State private var search = ""
     @State private var adding = false
     var body: some View {
         List {
             Button("Pack This Box", systemImage: "camera.fill") { adding = true }.buttonStyle(PopButtonStyle()).listRowBackground(Color.clear).listRowSeparator(.hidden)
             Section("Location") { Text(box.location.isEmpty ? "No Location" : box.location) }
             Section("Figures") {
-                let items = figures.filter { $0.modelContext != nil && !$0.isDeleted && $0.box == box }
+                let items = figures.filter { $0.modelContext != nil && !$0.isDeleted && $0.box == box && $0.matchesCollectionSearch(search) }
                     .map(FigureListItem.init)
+                if items.isEmpty && !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    ContentUnavailableView.search(text: search)
+                }
                 ForEach(items) { $0.listLink }
             }
         }.popScreen().navigationTitle(box.name)
+            .searchable(text: $search, prompt: "Search This Box")
             .toolbar { Button("Add", systemImage: "plus") { adding = true } }
             .sheet(isPresented: $adding) { FigureForm(initialBox: box) }
     }
@@ -546,6 +630,7 @@ struct FigureDetail: View {
                     }
                     pendingSignatureReview = result.stickerCandidates.contains { $0.label == SignatureRecognition.tag }
                     figure.photoData = data
+                    if data != nil { figure.lastScannedAt = .now }
                     figure.stickerDetails = result.stickerDetails
                     figure.tags = PackageRecognition.mergingScanTags(result.tags, into: Set(figure.tags), replacingEditionSeal: true).sorted()
                     do { try context.save() } catch { self.error = error.localizedDescription }

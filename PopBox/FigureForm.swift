@@ -432,6 +432,7 @@ struct FigureForm: View {
         let figure = Figure(name: draft.name.trimmingCharacters(in: .whitespacesAndNewlines), saga: draft.saga, number: draft.number, size: draft.size, tags: draft.tags.sorted(), box: box)
         figure.year = draft.year.trimmingCharacters(in: .whitespacesAndNewlines)
         figure.photoData = photo
+        if photo != nil || !barcode.isEmpty { figure.lastScannedAt = .now }
         figure.seriesLogoData = logoToSave
         figure.stickerDetails = draft.stickerDetails
         figure.barcode = barcode
