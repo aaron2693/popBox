@@ -411,7 +411,7 @@ struct BoxDetail: View {
     @State private var adding = false
     var body: some View {
         List {
-            Button("Pack This Box", systemImage: "camera.fill") { adding = true }.buttonStyle(PopButtonStyle()).listRowBackground(Color.clear).listRowSeparator(.hidden)
+            Button("Add New Funko", systemImage: "camera.fill") { adding = true }.buttonStyle(PopButtonStyle()).listRowBackground(Color.clear).listRowSeparator(.hidden)
             Section("Location") { Text(box.location.isEmpty ? "No Location" : box.location) }
             Section("Figures") {
                 let items = figures.filter { $0.modelContext != nil && !$0.isDeleted && $0.box == box && $0.matchesCollectionSearch(search) }

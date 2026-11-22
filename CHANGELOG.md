@@ -3,6 +3,7 @@
 ## 2026-11-22 · Box search and collection sections
 
 - Search the figures inside any box by character, series, number, size, or tag.
+- Renamed the main action inside a box to **Add New Funko**.
 - **Collection** groups figures under named box headers and includes a **No Box** section when needed.
 - Sort by **Newest Scans First** to bring boxes with recent scans to the top and order their figures by scan date. Existing records without a recorded scan date stay visible below dated scans in their box.
 

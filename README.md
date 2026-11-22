@@ -4,7 +4,7 @@ PopBox is an iPhone app for organizing Funko Pop! and Hot Wheels collections and
 
 ## Add figures to your collection
 
-1. In **Boxes**, create a box, enter its location, and tap **Pack This Box**.
+1. In **Boxes**, create a box, enter its location, and tap **Add New Funko**.
 2. Scan the barcode, then photograph the front of the package. Drag the frame's corners or sides to resize it, or drag the four-arrow icon to move the whole frame.
 3. Review the suggested character name, series, and box number. PopBox shows how many stickers it found and lets you confirm, correct, or dismiss each suggestion. You can mark stickers it missed directly on the photo.
 4. If you want to attach the official listing, tap **Find Listing on Funko.com** or **Search by Photo in Funko Official** to use the details read from the front of the package. Confirm the product and choose **Save Link and Official Photo** or **Save Link Only**. The photo you took stays with the figure, and the saved official image is available offline.
