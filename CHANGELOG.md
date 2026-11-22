@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Luffy pirate intro
+
+- Luffy scans and packs his Funko on the deck of the Thousand Sunny, then wipes his brow and smiles.
+
 ## 2026-11-22 · Scan-and-pack intro
 
 - Frieren scans a Funko with her phone, packs that same figure, wipes her brow, and finishes with a smile.

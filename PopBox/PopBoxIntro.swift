@@ -16,7 +16,7 @@ struct PopBoxRoot: View {
                     ZStack {
                         PopBackground()
                         if let player {
-                            Image("IntroFrierenSmile")
+                            Image("IntroLuffySmile")
                                 .resizable().scaledToFill()
                                 .frame(width: geometry.size.width, height: geometry.size.height)
                                 .clipped()
@@ -24,7 +24,7 @@ struct PopBoxRoot: View {
                                 .overlay(.black.opacity(0.22))
                                 .accessibilityHidden(true)
                             IntroVideo(player: player, isLandscape: geometry.size.width > geometry.size.height)
-                                .accessibilityLabel("Frieren scans a Funko with her phone, packs it, wipes her brow, and smiles.")
+                                .accessibilityLabel("Luffy scans a Funko with her phone, packs it, wipes her brow, and smiles.")
                         } else {
                             VStack(spacing: 16) {
                                 Image("PopBoxHero").resizable().scaledToFit()
