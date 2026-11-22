@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Box search placement
+
+- Place the box name and location search field directly below **My Boxes**, above the first box.
+
 ## 2026-11-22 · Inline box selection and search
 
 - Select multiple boxes directly on the Boxes screen. Search by box name or storage location without losing the selection.

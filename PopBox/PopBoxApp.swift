@@ -148,17 +148,52 @@ struct HomeView: View {
     private var boxesTab: some View {
         NavigationStack {
             List {
-                boxListHeader.boxListRow()
-                if !boxQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text("\(visibleBoxes.count) matches").font(.caption).boxListRow()
-                }
-                ForEach(visibleBoxes) { box in
-                    boxListItem(box).boxListRow()
-                }
-                if availableBoxes.isEmpty {
-                    ContentUnavailableView("No Boxes Yet", systemImage: "shippingbox",
-                                           description: Text("Create a box and start scanning your collection."))
+                    if !selectingBoxes {
+                        VStack(alignment: .leading, spacing: 20) {
+                            PopHero(figures: figures.count, boxes: boxes.count)
+                            Button("Scan and Save", systemImage: "barcode.viewfinder") { newFigure = true }
+                                .buttonStyle(PopButtonStyle())
+                        }
                         .boxListRow()
+                    }
+                Section {
+                    if !boxQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text("\(visibleBoxes.count) matches").font(.caption).boxListRow()
+                    }
+                    ForEach(visibleBoxes) { box in
+                        boxListItem(box).boxListRow()
+                    }
+                    if availableBoxes.isEmpty {
+                        ContentUnavailableView("No Boxes Yet", systemImage: "shippingbox",
+                                               description: Text("Create a box and start scanning your collection."))
+                            .boxListRow()
+                    }
+                } header: {
+                    VStack(spacing: 4) {
+                        boxListHeader
+                        HStack(spacing: 10) {
+                            Image(systemName: "magnifyingglass")
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                            TextField("Box Name or Location", text: $boxQuery)
+                                .submitLabel(.search)
+                            if !boxQuery.isEmpty {
+                                Button {
+                                    boxQuery = ""
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Clear Box Search")
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .background(PopTheme.card, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .padding(.bottom, 8)
+                    .textCase(nil)
+                    .background(PopTheme.midnight)
                 }
                 if let boxDeletionError {
                     Text(boxDeletionError).foregroundStyle(.red).boxListRow()
@@ -167,7 +202,6 @@ struct HomeView: View {
             .listStyle(.plain)
             .popScreen()
             .navigationTitle("PopBox")
-            .searchable(text: $boxQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: "Box Name or Location")
             .toolbar {
                 if !selectingBoxes {
                     ToolbarItem(placement: .topBarLeading) { collectionsButton }
@@ -212,12 +246,7 @@ struct HomeView: View {
     }
 
     private var boxListHeader: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            if !selectingBoxes {
-                PopHero(figures: figures.count, boxes: boxes.count)
-                Button("Scan and Save", systemImage: "barcode.viewfinder") { newFigure = true }
-                    .buttonStyle(PopButtonStyle())
-            }
+        VStack(alignment: .leading) {
             HStack {
                 Text("My Boxes").font(.title2.bold())
                 Spacer()
