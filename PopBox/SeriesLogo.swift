@@ -4,6 +4,16 @@ import Vision
 import PhotosUI
 import AVFoundation
 
+@Model final class SavedSeriesLogo {
+    var series: String
+    @Attribute(.externalStorage) var imageData: Data
+
+    init(series: String, imageData: Data) {
+        self.series = series
+        self.imageData = imageData
+    }
+}
+
 enum SeriesLogo {
     static let suggested = CGRect(x: 0.25, y: 0.03, width: 0.52, height: 0.22)
 
@@ -146,9 +156,10 @@ private struct LogoGroup: Identifiable {
     let id: LogoGroupID
     let figures: [Figure]
     let samples: [Data]
+    let savedLogos: [SavedSeriesLogo]
     let title: String
 
-    static func make(from figures: [Figure], names: [Data: String]) -> [Self] {
+    static func make(from figures: [Figure], names: [Data: String], saved: [SavedSeriesLogo]) -> [Self] {
         let sorted = figures.filter { $0.modelContext != nil && !$0.isDeleted }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         func knownSaga(_ figure: Figure) -> String? {
@@ -176,10 +187,17 @@ private struct LogoGroup: Identifiable {
             titles[id] = key.isEmpty ? figure.name : title
             grouped[id, default: []].append(figure)
         }
-        return grouped.compactMap { id, items -> Self? in
-            let samples = uniqueSamples(items)
+        let additions = Dictionary(grouping: saved.filter { !$0.isDeleted }) {
+            LogoGroupID.saga(SeriesLogo.sagaIdentity($0.series))
+        }
+        return Set(grouped.keys).union(additions.keys).compactMap { id -> Self? in
+            let items = grouped[id] ?? []
+            let savedLogos = additions[id] ?? []
+            var seen: Set<Data> = []
+            let samples = (savedLogos.map(\.imageData) + uniqueSamples(items)).filter { seen.insert($0).inserted }
             guard !samples.isEmpty else { return nil }
-            return Self(id: id, figures: items, samples: samples, title: titles[id] ?? "No Series")
+            return Self(id: id, figures: items, samples: samples, savedLogos: savedLogos,
+                        title: savedLogos.first?.series ?? titles[id] ?? "No Series")
         }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
@@ -227,10 +245,11 @@ private struct LogoGroupFigures: View {
     let id: LogoGroupID
     let title: String
     let names: [Data: String]
+    @Query(sort: \SavedSeriesLogo.series) private var savedLogos: [SavedSeriesLogo]
     @Query private var figures: [Figure]
 
     var body: some View {
-        let group = LogoGroup.make(from: figures, names: names).first { $0.id == id }
+        let group = LogoGroup.make(from: figures, names: names, saved: savedLogos).first { $0.id == id }
         let items = group?.figures.map(FigureListItem.init) ?? []
         List(items) { $0.listLink }
             .overlay {
@@ -244,6 +263,13 @@ private struct LogoGroupFigures: View {
 }
 
 struct LogoLibrary: View {
+    var managing = false
+    @Environment(\.modelContext) private var context
+    @State private var addingLogo = false
+    @State private var selecting = false
+    @State private var selectedIDs: Set<LogoGroupID> = []
+    @State private var confirmingDelete = false
+    @Query(sort: \SavedSeriesLogo.series) private var savedLogos: [SavedSeriesLogo]
     @Query private var figures: [Figure]
     @State private var query = ""
     @State private var names: [Data: String] = [:]
@@ -254,6 +280,10 @@ struct LogoLibrary: View {
     @State private var showingCamera = false
     @State private var showResults = false
     @State private var error: String?
+    private var groups: [LogoGroup] {
+        LogoGroup.make(from: figures, names: names, saved: savedLogos)
+    }
+
     var body: some View {
         List {
             Section("Search with an Image") {
@@ -266,15 +296,58 @@ struct LogoLibrary: View {
             }
             if let error { Text(error).foregroundStyle(.red) }
             Section("Collection Logos") {
-                let groups = LogoGroup.make(from: figures, names: names)
-                    .filter { query.isEmpty || $0.title.localizedStandardContains(query) }
-                if !query.isEmpty { Text("\(groups.count) matches").font(.caption) }
-                ForEach(groups) { LogoGroupLink(group: $0, names: names) }
+                let visibleGroups = groups.filter { query.isEmpty || $0.title.localizedStandardContains(query) }
+                if !query.isEmpty { Text("\(visibleGroups.count) matches").font(.caption) }
+                if selecting { Text("\(selectedIDs.count) selected").font(.caption) }
+                ForEach(visibleGroups) { group in
+                    if selecting {
+                        let selected = selectedIDs.contains(group.id)
+                        Button {
+                            if selected { selectedIDs.remove(group.id) } else { selectedIDs.insert(group.id) }
+                        } label: {
+                            HStack {
+                                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(PopTheme.mint).accessibilityHidden(true)
+                                LogoGroupLabel(group: group)
+                                Spacer(minLength: 0)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    } else {
+                        LogoGroupLink(group: group, names: names)
+                            .deleteSwipe(enabled: managing) {
+                                selectedIDs = [group.id]
+                                confirmingDelete = true
+                            }
+                    }
+                }
                 if groups.isEmpty && query.isEmpty {
                     Text("Save a logo from a figure's front photo.")
                 }
             }
-        }.popScreen().navigationTitle("Search by Logo")
+        }.popScreen().navigationTitle(managing ? "Logos" : "Search by Logo")
+            .toolbar {
+                if managing {
+                    if selecting {
+                        Button("Cancel", action: endSelection)
+                        Button("Delete Selected", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+                            .disabled(selectedIDs.isEmpty)
+                    } else {
+                        Button("Select", systemImage: "checkmark.circle") { selecting = true }
+                            .disabled(groups.isEmpty)
+                        Button("Add Logo", systemImage: "plus") { addingLogo = true }
+                    }
+                }
+            }
+            .sheet(isPresented: $addingLogo) { AddSeriesLogoView() }
+            .confirmationDialog("Delete \(selectedIDs.count) Logos?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive, action: deleteSelectedLogos)
+                Button("Cancel", role: .cancel) { if !selecting { endSelection() } }
+            } message: {
+                Text("Your figures will stay in the collection.")
+            }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Logo Names")
             .task(id: LogoGroup.samples(in: figures)) {
                 let recognized = await SeriesLogo.recognizedNames(in: LogoGroup.samples(in: figures))
@@ -313,6 +386,27 @@ struct LogoLibrary: View {
             }
     }
 
+    private func endSelection() {
+        selectedIDs.removeAll()
+        selecting = false
+    }
+
+    private func deleteSelectedLogos() {
+        let targets = groups.filter { selectedIDs.contains($0.id) }
+        for group in targets {
+            for logo in group.savedLogos where !logo.isDeleted { context.delete(logo) }
+            for figure in group.figures where !figure.isDeleted { figure.seriesLogoData = nil }
+        }
+        do {
+            try context.save()
+            endSelection()
+            error = nil
+        } catch {
+            context.rollback()
+            self.error = "Couldn't delete the logo. " + error.localizedDescription
+        }
+    }
+
     @MainActor private func openCamera() async {
         guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
             error = "The camera is unavailable. You can choose an image from Photos."
@@ -336,6 +430,7 @@ struct LogoMatches: View {
     let reference: Data
     var onSelect: ((Data, String?) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
+    @Query(sort: \SavedSeriesLogo.series) private var savedLogos: [SavedSeriesLogo]
     @Query private var figures: [Figure]
     @State private var query = ""
     @State private var names: [Data: String] = [:]
@@ -352,7 +447,7 @@ struct LogoMatches: View {
                 .font(.caption)
             if loading { ProgressView("Comparing Logos…") }
             if failed && onSelect == nil { Text("Couldn't compare the images. Try again.") }
-            let groups = LogoGroup.make(from: figures, names: names)
+            let groups = LogoGroup.make(from: figures, names: names, saved: savedLogos)
                 .filter { query.isEmpty || $0.title.localizedStandardContains(query) }
             if !query.isEmpty {
                 let count = onSelect == nil ? groups.filter { rankedIDs.contains($0.id) }.count : groups.count
@@ -389,7 +484,7 @@ struct LogoMatches: View {
                 let recognized = await SeriesLogo.recognizedNames(in: LogoGroup.samples(in: figures))
                 guard !Task.isCancelled else { return }
                 names = recognized
-                let candidates = LogoGroup.make(from: figures, names: names).map { ($0.id, $0.samples) }
+                let candidates = LogoGroup.make(from: figures, names: names, saved: savedLogos).map { ($0.id, $0.samples) }
                 let referenceData = reference
                 let scores = await Task.detached { () -> [(LogoGroupID, Float)]? in
                     guard !candidates.isEmpty else { return [] }

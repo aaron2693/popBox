@@ -1,5 +1,10 @@
 # PopBox Changelog
 
+## 2026-11-22 · Logo management
+
+- The **Logos** tab adds series logo photos and removes one or several logos while retaining their figures. Added logos are available in logo search and figure matching.
+- Swipe either direction on a logo or custom sticker to reveal the red delete button.
+
 ## 2026-11-22 · Image Search in the Collection toolbar
 
 - **Image Search** now opens from an icon-and-text menu at the top left of Collection.

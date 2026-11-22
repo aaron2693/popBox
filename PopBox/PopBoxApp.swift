@@ -45,7 +45,7 @@ import SwiftData
 @main struct PopBoxApp: App {
     var body: some Scene {
         WindowGroup { PopBoxRoot().tint(PopTheme.mint).preferredColorScheme(.dark) }
-            .modelContainer(for: [StorageBox.self, Figure.self, StickerSample.self, DieCastCar.self])
+            .modelContainer(for: [StorageBox.self, Figure.self, StickerSample.self, DieCastCar.self, SavedSeriesLogo.self])
     }
 }
 
@@ -172,6 +172,8 @@ struct HomeView: View {
                 }
             }.tabItem { Label("Boxes", systemImage: "shippingbox") }
             collectionTab.tabItem { Label("Collection", systemImage: "square.stack.3d.up") }
+            NavigationStack { LogoLibrary(managing: true) }
+                .tabItem { Label("Logos", systemImage: "photo.on.rectangle") }
             NavigationStack { StickerReferenceGallery() }
                 .tabItem { Label("Stickers", systemImage: "tag") }
         }
@@ -363,12 +365,16 @@ private extension View {
 }
 
 extension View {
-    func deleteSwipe(_ action: @escaping () -> Void) -> some View {
+    func deleteSwipe(enabled: Bool = true, _ action: @escaping () -> Void) -> some View {
         swipeActions(edge: .leading, allowsFullSwipe: false) {
-            Button(action: action) { Label("Delete", systemImage: "trash") }.tint(.red)
+            if enabled {
+                Button(action: action) { Label("Delete", systemImage: "trash") }.tint(.red)
+            }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            Button(action: action) { Label("Delete", systemImage: "trash") }.tint(.red)
+            if enabled {
+                Button(action: action) { Label("Delete", systemImage: "trash") }.tint(.red)
+            }
         }
     }
 }

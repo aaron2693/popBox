@@ -10,6 +10,7 @@ struct FigureForm: View {
     var initialBox: StorageBox?
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Query(sort: \SavedSeriesLogo.series) private var savedLogos: [SavedSeriesLogo]
     @Query(sort: \StorageBox.name) private var boxes: [StorageBox]
     @Query private var savedFigures: [Figure]
     @Query(sort: \StickerSample.name) private var stickerSamples: [StickerSample]
@@ -402,6 +403,9 @@ struct FigureForm: View {
     private var existingSeriesLogo: Data? {
         guard let seriesLogo else { return nil }
         let key = SeriesLogo.sagaIdentity(draft.saga)
+        if let saved = savedLogos.first(where: {
+            !$0.isDeleted && ($0.imageData == seriesLogo || (!key.isEmpty && SeriesLogo.sagaIdentity($0.series) == key))
+        }) { return saved.imageData }
         return savedFigures.lazy.compactMap { figure -> Data? in
             guard figure.modelContext != nil, !figure.isDeleted, let savedLogo = figure.seriesLogoData else { return nil }
             if savedLogo == seriesLogo || (!key.isEmpty && SeriesLogo.sagaIdentity(figure.saga) == key) {

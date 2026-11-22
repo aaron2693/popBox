@@ -276,13 +276,9 @@ struct StickerReferenceGallery: View {
                             }
                             }
                         }
-                        .swipeActions {
-                            if !selecting {
-                                Button("Delete", role: .destructive) {
-                                    selected = [sample.persistentModelID]
-                                    confirming = true
-                                }
-                            }
+                        .deleteSwipe(enabled: !selecting) {
+                            selected = [sample.persistentModelID]
+                            confirming = true
                         }
                     }
                 }
