@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Camera search for series logos
+
+- In **Search by Logo → Search with an Image**, choose an image from Photos or take one with the movable, resizable camera frame. The selected crop is used to find matching logos in your collection.
+
 ## 2026-11-22 · Bulk figure deletion
 
 - In **Collection**, choose **Select** to select figures across boxes, then confirm **Delete Selected** to remove them together.

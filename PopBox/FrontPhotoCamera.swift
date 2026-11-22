@@ -299,3 +299,85 @@ private final class CameraFrameCapture: NSObject, AVCaptureVideoDataOutputSample
         }
     }
 }
+
+struct FramedPhotoCapture: View {
+    let title: String
+    let aspectRatio: CGFloat
+    var minimumSide: CGFloat = 100
+    let onCapture: (Data) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var request = 0
+    @State private var guide: CGRect?
+    @State private var photo: UIImage?
+    @State private var takingPhoto = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            VStack {
+                GeometryReader { geometry in
+                    let initial = CameraFraming.normalizedGuide(in: geometry.size, aspectRatio: aspectRatio)
+                    let selection = guide ?? initial
+                    let frame = CameraFraming.guide(in: geometry.size, normalized: selection)
+                    ZStack {
+                        Color.black
+                        if let photo {
+                            Image(uiImage: photo).resizable().scaledToFit()
+                                .frame(width: frame.width, height: frame.height)
+                                .position(x: frame.midX, y: frame.midY)
+                        } else {
+                            FrontPhotoCamera(request: request, normalizedGuide: selection, onImage: {
+                                photo = $0
+                                takingPhoto = false
+                            }, onError: {
+                                takingPhoto = false
+                                error = "Couldn't take the photo. Try again."
+                            })
+                            CameraGuide(viewport: geometry.size, normalizedGuide: $guide, initialGuide: initial, minimumSide: minimumSide)
+                                .allowsHitTesting(!takingPhoto)
+                        }
+                    }
+                    .clipped()
+                }
+                if let photo {
+                    HStack {
+                        Button("Retake") { self.photo = nil; error = nil }
+                        Spacer()
+                        Button("Use Photo") { usePhoto(photo) }.buttonStyle(.borderedProminent)
+                    }
+                    .padding()
+                } else {
+                    Button("Take Photo", systemImage: "camera.fill") {
+                        error = nil
+                        takingPhoto = true
+                        request += 1
+                    }
+                    .buttonStyle(PopButtonStyle())
+                    .disabled(takingPhoto)
+                    .padding()
+                }
+                if let error { Text(error).foregroundStyle(.red).padding(.horizontal) }
+            }
+            .popScreen()
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Cancel") { dismiss() } }
+        }
+    }
+
+    private func usePhoto(_ photo: UIImage) {
+        let scale = min(1, 2000 / max(photo.size.width, photo.size.height))
+        let size = CGSize(width: photo.size.width * scale, height: photo.size.height * scale)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            photo.draw(in: CGRect(origin: .zero, size: size))
+        }
+        guard let data = image.jpegData(compressionQuality: 0.9) else {
+            error = "Couldn't prepare the photo. Try again."
+            return
+        }
+        onCapture(data)
+        dismiss()
+    }
+}

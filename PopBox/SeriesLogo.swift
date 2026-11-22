@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import Vision
 import PhotosUI
+import AVFoundation
 
 enum SeriesLogo {
     static let suggested = CGRect(x: 0.25, y: 0.03, width: 0.52, height: 0.22)
@@ -248,12 +249,18 @@ struct LogoLibrary: View {
     @State private var source: Data?
     @State private var cropped: Data?
     @State private var cropping = false
+    @State private var showingCamera = false
     @State private var showResults = false
     @State private var error: String?
     var body: some View {
         List {
-            PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                Label("Search with an Image", systemImage: "photo")
+            Section("Search with an Image") {
+                PhotosPicker(selection: $selectedPhoto, matching: .images) {
+                    Label("Choose from Photos", systemImage: "photo")
+                }
+                Button("Take Photo", systemImage: "camera") {
+                    Task { await openCamera() }
+                }
             }
             if let error { Text(error).foregroundStyle(.red) }
             Section("Collection Logos") {
@@ -291,9 +298,32 @@ struct LogoLibrary: View {
                     LogoCropEditor(data: source) { cropped = $0 }
                 }
             }
+            .sheet(isPresented: $showingCamera, onDismiss: { if cropped != nil { showResults = true } }) {
+                FramedPhotoCapture(title: "Photograph a Logo", aspectRatio: 1.35, minimumSide: 24) { image in
+                    cropped = image
+                }
+            }
             .navigationDestination(isPresented: $showResults) {
                 if let cropped { LogoMatches(reference: cropped) }
             }
+    }
+
+    @MainActor private func openCamera() async {
+        guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+            error = "The camera is unavailable. You can choose an image from Photos."
+            return
+        }
+        let permission = AVCaptureDevice.authorizationStatus(for: .video)
+        let allowed = permission == .notDetermined
+            ? await AVCaptureDevice.requestAccess(for: .video)
+            : permission == .authorized
+        guard allowed else {
+            error = "Allow camera access in Settings to photograph a logo."
+            return
+        }
+        cropped = nil
+        error = nil
+        showingCamera = true
     }
 }
 

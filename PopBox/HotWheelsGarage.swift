@@ -192,7 +192,7 @@ private struct CarEditor: View {
                 }
             }
             .sheet(isPresented: $showingCamera) {
-                HotWheelsPackageCamera { data in
+                FramedPhotoCapture(title: "Scan Hot Wheels Package", aspectRatio: 0.63) { data in
                     draft.photoData = data
                     analyzing = true
                     Task { await recognize(data) }
@@ -253,85 +253,6 @@ private struct CarEditor: View {
             context.rollback()
             self.error = error.localizedDescription
         }
-    }
-}
-
-private struct HotWheelsPackageCamera: View {
-    let onCapture: (Data) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var request = 0
-    @State private var guide: CGRect?
-    @State private var photo: UIImage?
-    @State private var takingPhoto = false
-    @State private var error: String?
-
-    var body: some View {
-        NavigationStack {
-            VStack {
-                GeometryReader { geometry in
-                    let initial = CameraFraming.normalizedGuide(in: geometry.size, aspectRatio: 0.63)
-                    let selection = guide ?? initial
-                    let frame = CameraFraming.guide(in: geometry.size, normalized: selection)
-                    ZStack {
-                        Color.black
-                        if let photo {
-                            Image(uiImage: photo).resizable().scaledToFit()
-                                .frame(width: frame.width, height: frame.height)
-                                .position(x: frame.midX, y: frame.midY)
-                        } else {
-                            FrontPhotoCamera(request: request, normalizedGuide: selection, onImage: {
-                                photo = $0
-                                takingPhoto = false
-                            }, onError: {
-                                takingPhoto = false
-                                error = "Couldn't take the photo. Try again."
-                            })
-                            CameraGuide(viewport: geometry.size, normalizedGuide: $guide, initialGuide: initial)
-                                .allowsHitTesting(!takingPhoto)
-                        }
-                    }
-                    .clipped()
-                }
-                if let photo {
-                    HStack {
-                        Button("Retake") { self.photo = nil; error = nil }
-                        Spacer()
-                        Button("Use Photo") { usePhoto(photo) }.buttonStyle(.borderedProminent)
-                    }
-                    .padding()
-                } else {
-                    Button("Take Photo", systemImage: "camera.fill") {
-                        error = nil
-                        takingPhoto = true
-                        request += 1
-                    }
-                    .buttonStyle(PopButtonStyle())
-                    .disabled(takingPhoto)
-                    .padding()
-                }
-                if let error { Text(error).foregroundStyle(.red).padding(.horizontal) }
-            }
-            .popScreen()
-            .navigationTitle("Scan Hot Wheels Package")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Cancel") { dismiss() } }
-        }
-    }
-
-    private func usePhoto(_ photo: UIImage) {
-        let scale = min(1, 2000 / max(photo.size.width, photo.size.height))
-        let size = CGSize(width: photo.size.width * scale, height: photo.size.height * scale)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
-            photo.draw(in: CGRect(origin: .zero, size: size))
-        }
-        guard let data = image.jpegData(compressionQuality: 0.9) else {
-            error = "Couldn't prepare the photo. Try again."
-            return
-        }
-        onCapture(data)
-        dismiss()
     }
 }
 
