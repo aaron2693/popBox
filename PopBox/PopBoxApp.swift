@@ -763,6 +763,7 @@ struct FigureDetail: View {
                 Group {
             if let data = figure.photoData, let image = UIImage(data: data) {
                 Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 300)
+                Button("Rotate Photo", systemImage: "rotate.right", action: rotatePhoto)
             }
             Section("Funko Catalog") {
                 if let savedURL = figure.catalogURL, let url = URL(string: savedURL), CatalogFields.isProductPage(url) {
@@ -811,8 +812,6 @@ struct FigureDetail: View {
                 TextField("Year", text: Binding(get: { figure.year ?? "" }, set: { figure.year = $0 }))
                     .keyboardType(.numberPad)
                 Button("Take Front Photo") { variantsOnly = false; takingPhoto = true }
-                Button("Flip Photo Horizontally", systemImage: "arrow.left.and.right", action: flipPhoto)
-                    .disabled(figure.photoData == nil)
                 Button("Scan Chase or Glow Sticker Up Close", systemImage: "viewfinder") {
                     variantsOnly = true
                     takingPhoto = true
@@ -931,17 +930,18 @@ struct FigureDetail: View {
             }
     }
 
-    private func flipPhoto() {
+    private func rotatePhoto() {
         guard let data = figure.photoData, let image = UIImage(data: data) else { return }
         let format = UIGraphicsImageRendererFormat()
         format.scale = image.scale
-        let flipped = UIGraphicsImageRenderer(size: image.size, format: format).image { renderer in
-            renderer.cgContext.translateBy(x: image.size.width, y: 0)
-            renderer.cgContext.scaleBy(x: -1, y: 1)
+        let size = CGSize(width: image.size.height, height: image.size.width)
+        let rotated = UIGraphicsImageRenderer(size: size, format: format).image { renderer in
+            renderer.cgContext.translateBy(x: size.width, y: 0)
+            renderer.cgContext.rotate(by: .pi / 2)
             image.draw(in: CGRect(origin: .zero, size: image.size))
         }
-        guard let updated = flipped.jpegData(compressionQuality: 0.94) else {
-            error = "Couldn't flip the photo."
+        guard let updated = rotated.jpegData(compressionQuality: 0.94) else {
+            error = "Couldn't rotate the photo."
             return
         }
         figure.photoData = updated

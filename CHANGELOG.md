@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Rotate saved front photos
+
+- **Rotate Photo** below a saved figure’s front image turns it 90 degrees clockwise with each tap and updates the preview immediately.
+
 ## 2026-11-22 · Flip figure photos and undo logo selection
 
 - Flip a saved figure’s front photo horizontally in **Edit Figure**.
