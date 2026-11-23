@@ -1,5 +1,10 @@
 # PopBox Changelog
 
+## 2026-11-22 · Flip figure photos and undo logo selection
+
+- Flip a saved figure’s front photo horizontally in **Edit Figure**.
+- Use **Use New Logo** to undo a saved-logo choice and return to the crop and series from before the selection.
+
 ## 2026-11-22 · Smoother Luffy intro
 
 - Added four illustrated intermediate poses and rendered the opening video at 60 fps for smoother phone, packing, and finishing movements.

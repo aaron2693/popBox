@@ -811,6 +811,8 @@ struct FigureDetail: View {
                 TextField("Year", text: Binding(get: { figure.year ?? "" }, set: { figure.year = $0 }))
                     .keyboardType(.numberPad)
                 Button("Take Front Photo") { variantsOnly = false; takingPhoto = true }
+                Button("Flip Photo Horizontally", systemImage: "arrow.left.and.right", action: flipPhoto)
+                    .disabled(figure.photoData == nil)
                 Button("Scan Chase or Glow Sticker Up Close", systemImage: "viewfinder") {
                     variantsOnly = true
                     takingPhoto = true
@@ -927,6 +929,22 @@ struct FigureDetail: View {
                     do { try context.save(); dismiss() } catch { context.rollback(); self.error = error.localizedDescription }
                 }
             }
+    }
+
+    private func flipPhoto() {
+        guard let data = figure.photoData, let image = UIImage(data: data) else { return }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        let flipped = UIGraphicsImageRenderer(size: image.size, format: format).image { renderer in
+            renderer.cgContext.translateBy(x: image.size.width, y: 0)
+            renderer.cgContext.scaleBy(x: -1, y: 1)
+            image.draw(in: CGRect(origin: .zero, size: image.size))
+        }
+        guard let updated = flipped.jpegData(compressionQuality: 0.94) else {
+            error = "Couldn't flip the photo."
+            return
+        }
+        figure.photoData = updated
     }
 
     private func applySticker(_ value: String) {

@@ -20,6 +20,7 @@ struct FigureForm: View {
     @State private var seriesLogo: Data?
     @State private var editingLogo = false
     @State private var logoWasAdjusted = false
+    @State private var logoBeforeSelection: (image: Data?, saga: String)?
     @State private var duplicateMessage = ""
     @State private var confirmingDuplicate = false
     @State private var continueAfterDuplicate = false
@@ -114,7 +115,7 @@ struct FigureForm: View {
                             if let data = logoWasAdjusted ? seriesLogo : (savedLogo ?? seriesLogo),
                                let image = UIImage(data: data) {
                                 Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 100)
-                                if savedLogo != nil {
+                                if logoBeforeSelection != nil || (!logoWasAdjusted && savedLogo != nil) {
                                     Label("Logo already in your collection", systemImage: "checkmark.circle")
                                         .foregroundStyle(PopTheme.mint)
                                 } else {
@@ -123,10 +124,19 @@ struct FigureForm: View {
                                 }
                                 NavigationLink("Search for This Logo") {
                                     LogoMatches(reference: data) { selectedLogo, series in
+                                        if logoBeforeSelection == nil {
+                                            logoBeforeSelection = (seriesLogo, draft.saga)
+                                        }
                                         seriesLogo = selectedLogo
                                         logoWasAdjusted = true
                                         if let series { draft.saga = series }
                                     }
+                                }
+                            }
+                            if logoBeforeSelection != nil || (!logoWasAdjusted && savedLogo != nil) {
+                                Button("Use New Logo", systemImage: "arrow.uturn.backward") {
+                                    restoreLogoBeforeSelection()
+                                    logoWasAdjusted = true
                                 }
                             }
                             Button("Adjust Logo Crop") { editingLogo = true }.disabled(photo == nil)
@@ -233,7 +243,13 @@ struct FigureForm: View {
                 if box != nil { await openCamera() }
             }
             .sheet(isPresented: $editingLogo) {
-                if let photo { LogoCropEditor(data: photo) { seriesLogo = $0; logoWasAdjusted = true } }
+                if let photo {
+                    LogoCropEditor(data: photo) { cropped in
+                        restoreLogoBeforeSelection()
+                        seriesLogo = cropped
+                        logoWasAdjusted = true
+                    }
+                }
             }
             .sheet(isPresented: $addingStickerSample, onDismiss: {
                 stickerSampleCandidate = nil
@@ -290,6 +306,7 @@ struct FigureForm: View {
                     }
                     if let data {
                         photo = data
+                        restoreLogoBeforeSelection()
                         logoWasAdjusted = false
                         if !result.name.isEmpty { draft.name = result.name }
                         if !result.saga.isEmpty { draft.saga = result.saga }
@@ -309,6 +326,7 @@ struct FigureForm: View {
                     catalogURL = ""
                     officialImageData = nil
                     seriesLogo = nil
+                    logoBeforeSelection = nil
                     logoWasAdjusted = false
                     draft = result
                     photo = data
@@ -398,8 +416,15 @@ struct FigureForm: View {
         frontOnly = true
         await openCamera()
     }
-    private func resetDraft() { logoWasAdjusted = false; seriesLogo = nil; variantsOnly = false; barcodeDetails = ""; frontOnly = false; draft = PackageRecognition(size: FigureSize.standard); reviewedStickerCount = 0; confirmedStickerCount = 0; photo = nil; stickerText = ""; barcode = ""; catalogURL = ""; officialImageData = nil }
+    private func resetDraft() { logoBeforeSelection = nil; logoWasAdjusted = false; seriesLogo = nil; variantsOnly = false; barcodeDetails = ""; frontOnly = false; draft = PackageRecognition(size: FigureSize.standard); reviewedStickerCount = 0; confirmedStickerCount = 0; photo = nil; stickerText = ""; barcode = ""; catalogURL = ""; officialImageData = nil }
     private func finish() { if hasDraft { finishing = true } else { completed = true } }
+    private func restoreLogoBeforeSelection() {
+        guard let previous = logoBeforeSelection else { return }
+        seriesLogo = previous.image
+        draft.saga = previous.saga
+        logoBeforeSelection = nil
+    }
+
     private var existingSeriesLogo: Data? {
         guard let seriesLogo else { return nil }
         let key = SeriesLogo.sagaIdentity(draft.saga)
