@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-11-22 · Smoother Luffy intro
+
+- Added four illustrated intermediate poses and rendered the opening video at 60 fps for smoother phone, packing, and finishing movements.
+
 ## 2026-11-22 · Box search placement
 
 - Place the box name and location search field directly below **My Boxes**, above the first box.
