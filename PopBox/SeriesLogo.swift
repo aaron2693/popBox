@@ -63,6 +63,7 @@ enum SeriesLogo {
 struct LogoCropEditor: View {
     let data: Data
     var isSticker = false
+    var isFrontPhoto = false
     let onSave: (Data) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var x = SeriesLogo.suggested.minX
@@ -71,6 +72,21 @@ struct LogoCropEditor: View {
     @State private var height = SeriesLogo.suggested.height
     @State private var preview: UIImage?
     @State private var error: String?
+    init(data: Data, isSticker: Bool = false, isFrontPhoto: Bool = false,
+         initialCrop: CGRect? = nil, onSave: @escaping (Data) -> Void) {
+        self.data = data
+        self.isSticker = isSticker
+        self.isFrontPhoto = isFrontPhoto
+        self.onSave = onSave
+        let fullImage = CGRect(x: 0, y: 0, width: 1, height: 1)
+        let proposed = (initialCrop ?? (isFrontPhoto ? fullImage : SeriesLogo.suggested)).intersection(fullImage)
+        let initial = proposed.isNull || proposed.width < 0.01 || proposed.height < 0.01 ? fullImage : proposed
+        _x = State(initialValue: initial.minX)
+        _y = State(initialValue: initial.minY)
+        _width = State(initialValue: initial.width)
+        _height = State(initialValue: initial.height)
+    }
+
     private var rect: CGRect {
         CGRect(x: min(x, 1-width), y: min(y, 1-height), width: width, height: height)
     }
@@ -100,7 +116,7 @@ struct LogoCropEditor: View {
                                 }
                             }
                     }
-                    Text(isSticker ? "Fit the frame around a single sticker." : "Fit the frame around the series logo.").font(.subheadline)
+                    Text(isFrontPhoto ? "Fit the frame around the front of the package." : (isSticker ? "Fit the frame around a single sticker." : "Fit the frame around the series logo.")).font(.subheadline)
                     VStack(alignment: .leading) {
                         Text("Horizontal")
                         Slider(value: $x, in: 0...max(0.001, 1 - width))
@@ -126,7 +142,7 @@ struct LogoCropEditor: View {
                     if let preview {
                         Image(uiImage: preview).resizable().scaledToFit().frame(maxHeight: 100)
                     }
-                    Button(isSticker ? "Use Crop" : "Save Logo") {
+                    Button(isSticker || isFrontPhoto ? "Use Crop" : "Save Logo") {
                         guard let cropped = SeriesLogo.crop(data, rect: rect) else {
                             error = "Couldn't crop this image."
                             return
@@ -136,7 +152,7 @@ struct LogoCropEditor: View {
                     }.buttonStyle(PopButtonStyle())
                     if let error { Text(error).foregroundStyle(.red) }
                 }.padding()
-            }.popScreen().navigationTitle(isSticker ? "Crop Sticker" : "Crop Logo")
+            }.popScreen().navigationTitle(isFrontPhoto ? "Crop Photo" : (isSticker ? "Crop Sticker" : "Crop Logo"))
                 .toolbar { Button("Cancel") { dismiss() } }
                 .task(id: rect) {
                     let selection = rect

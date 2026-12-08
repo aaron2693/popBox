@@ -19,6 +19,7 @@ struct FigureForm: View {
     @State private var photo: Data?
     @State private var seriesLogo: Data?
     @State private var editingLogo = false
+    @State private var stickerToCrop: StickerCandidate?
     @State private var logoWasAdjusted = false
     @State private var logoBeforeSelection: (image: Data?, saga: String)?
     @State private var duplicateMessage = ""
@@ -248,6 +249,16 @@ struct FigureForm: View {
                 box = initialBox
                 if box != nil { await openCamera() }
             }
+            .sheet(item: $stickerToCrop) { candidate in
+                let selection = CGRect(x: candidate.region.minX, y: 1 - candidate.region.maxY,
+                                       width: candidate.region.width, height: candidate.region.height)
+                LogoCropEditor(data: photo ?? candidate.photo, isSticker: true,
+                               initialCrop: photo == nil ? nil : selection) { cropped in
+                    guard let index = draft.stickerCandidates.firstIndex(where: { $0.id == candidate.id }) else { return }
+                    draft.stickerCandidates[index] = StickerCandidate(label: candidate.label, photo: cropped,
+                                                                     region: candidate.region)
+                }
+            }
             .sheet(isPresented: $editingLogo) {
                 if let photo {
                     LogoCropEditor(data: photo) { cropped in
@@ -362,6 +373,7 @@ struct FigureForm: View {
                 } else {
                     Text("Is this \(candidate.label)?").font(.headline)
                     HStack {
+                        Button("Crop Sticker", systemImage: "crop") { stickerToCrop = candidate }
                         Button("Confirm") { resolveSticker(candidate, as: candidate.label) }
                         Menu("Correct") {
                             Menu("Choose Another Sticker") {
@@ -622,6 +634,15 @@ struct FigureForm: View {
             candidates.removeAll { $0.label == SignatureRecognition.tag }
             result.tags.remove(SignatureRecognition.tag)
             if let signature { result.stickerCandidates.append(signature) }
+            let localizedLabels = Set(candidates.map(\.label))
+            let inferredTags = sealOnly ? result.tags.intersection(PackageRecognition.editionSealTags) : result.tags
+            for label in inferredTags.subtracting(localizedLabels).sorted() {
+                // OCR can recognize a phrase across multiple lines without finding one sticker rectangle.
+                if label == "Exclusive", localizedLabels.contains(where: { name in
+                    StickerReference.all.contains { $0.title == name && $0.labels.contains(label) }
+                }) { continue }
+                candidates.append(StickerCandidate(label: label, photo: data, region: .zero))
+            }
             let pendingLabels = Set(candidates.map(\.label))
             result.tags.subtract(pendingLabels)
             if pendingLabels.contains(where: { label in
@@ -731,6 +752,8 @@ struct PackageScanner: View {
     @StateObject private var camera = PhotoCapture()
     @State private var result = PackageRecognition()
     @State private var capturedFront: UIImage?
+    @State private var frontCropSource: Data?
+    @State private var croppingFront = false
     @State private var normalizedGuide: CGRect?
     @State private var boxOrientation = BoxOrientation.vertical
     @State private var takingFrontPhoto = false
@@ -792,6 +815,14 @@ struct PackageScanner: View {
                         if let capturedFront {
                             HStack {
                                 Button("Retake") { self.capturedFront = nil; error = nil }
+                                Button("Crop Photo", systemImage: "crop") {
+                                    guard let data = capturedFront.jpegData(compressionQuality: 0.94) else {
+                                        error = "Couldn't prepare the photo."
+                                        return
+                                    }
+                                    frontCropSource = data
+                                    croppingFront = true
+                                }
                                 Spacer()
                                 Button("Use Photo") { Task { await processPhoto(capturedFront) } }
                                     .buttonStyle(.borderedProminent)
@@ -834,6 +865,13 @@ struct PackageScanner: View {
             }.navigationTitle(boxName)
                 .toolbar { Button("Back to Box") { dismiss() }.disabled(capturing) }
                 .interactiveDismissDisabled(capturing)
+                .sheet(isPresented: $croppingFront) {
+                    if let frontCropSource {
+                        LogoCropEditor(data: frontCropSource, isFrontPhoto: true) { cropped in
+                            if let image = UIImage(data: cropped) { capturedFront = image }
+                        }
+                    }
+                }
         }
     }
 

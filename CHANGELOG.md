@@ -1,5 +1,10 @@
 # PopBox Changelog
 
+## 2026-12-07 · Optional scan and sticker cropping
+
+- Crop the captured photo before analyzing it, or use it as taken. Adjust an individual sticker crop during review.
+- Ask for confirmation of recognized sticker labels even when OCR reads the text across several lines without locating a precise sticker crop.
+
 ## 2026-12-07 · Save multiple copies from one scan
 
 - Set a quantity of 1 to 99 before saving a figure. PopBox saves each copy as a separate figure in the selected box.
