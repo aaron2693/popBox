@@ -30,6 +30,7 @@ struct FigureForm: View {
     @State private var finishing = false
     @State private var completed = false
     @State private var savedCount = 0
+    @State private var quantity = 1
     @State private var error: String?
     @State private var stickerText = ""
     @State private var barcodeDetails = ""
@@ -201,6 +202,11 @@ struct FigureForm: View {
                             Text("Review the text and logos detected in the photo before saving.").font(.caption)
                         }
                         Text("Check the suggested details and add any stickers the photo missed.").font(.caption).foregroundStyle(.secondary)
+                        Section("Quantity") {
+                            Stepper("Copies: ×\(quantity)", value: $quantity, in: 1...99)
+                            Text("Each copy will be saved as a separate figure in this box.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                         Button("Save and Scan Next", systemImage: "checkmark.circle.fill") { save(next: true) }.buttonStyle(PopButtonStyle()).listRowBackground(Color.clear).disabled(!canSave)
                         Button("Save and Finish Box") { save(next: false) }.buttonStyle(PopButtonStyle(primary: false)).disabled(!canSave)
                     } else {
@@ -233,7 +239,7 @@ struct FigureForm: View {
                 Button("Keep Editing", role: .cancel) {}
             }
             .alert("You Already Have This Number", isPresented: $confirmingDuplicate) {
-                Button("Save Another Copy") { save(next: continueAfterDuplicate, allowDuplicate: true) }
+                Button(quantity == 1 ? "Save Another Copy" : "Save \(quantity) Copies") { save(next: continueAfterDuplicate, allowDuplicate: true) }
                 Button("Review Again", role: .cancel) {}
             } message: { Text(duplicateMessage) }
             .task {
@@ -416,7 +422,7 @@ struct FigureForm: View {
         frontOnly = true
         await openCamera()
     }
-    private func resetDraft() { logoBeforeSelection = nil; logoWasAdjusted = false; seriesLogo = nil; variantsOnly = false; barcodeDetails = ""; frontOnly = false; draft = PackageRecognition(size: FigureSize.standard); reviewedStickerCount = 0; confirmedStickerCount = 0; photo = nil; stickerText = ""; barcode = ""; catalogURL = ""; officialImageData = nil }
+    private func resetDraft() { quantity = 1; logoBeforeSelection = nil; logoWasAdjusted = false; seriesLogo = nil; variantsOnly = false; barcodeDetails = ""; frontOnly = false; draft = PackageRecognition(size: FigureSize.standard); reviewedStickerCount = 0; confirmedStickerCount = 0; photo = nil; stickerText = ""; barcode = ""; catalogURL = ""; officialImageData = nil }
     private func finish() { if hasDraft { finishing = true } else { completed = true } }
     private func restoreLogoBeforeSelection() {
         guard let previous = logoBeforeSelection else { return }
@@ -453,30 +459,35 @@ struct FigureForm: View {
         }) {
             let location = existing.box?.name ?? "No Box"
             let stickers = existing.tags.isEmpty ? "" : " · " + existing.tags.joined(separator: ", ")
-            duplicateMessage = "\(existing.name) #\(existing.number) · \(location)\(stickers). Save another copy if this is a duplicate or a different variant."
+            duplicateMessage = "\(existing.name) #\(existing.number) · \(location)\(stickers). Continue to save the selected quantity in this box."
             continueAfterDuplicate = next
             confirmingDuplicate = true
             return
         }
-        let figure = Figure(name: draft.name.trimmingCharacters(in: .whitespacesAndNewlines), saga: draft.saga, number: draft.number, size: draft.size, tags: draft.tags.sorted(), box: box)
-        figure.year = draft.year.trimmingCharacters(in: .whitespacesAndNewlines)
-        figure.photoData = photo
-        if photo != nil || !barcode.isEmpty { figure.lastScannedAt = .now }
-        figure.seriesLogoData = logoToSave
-        figure.stickerDetails = draft.stickerDetails
-        figure.barcode = barcode
-        figure.barcodeDetails = barcodeDetails
-        figure.catalogURL = catalogURL.isEmpty ? nil : catalogURL
-        figure.officialImageData = officialImageData
-        context.insert(figure)
+        let scanDate: Date? = photo != nil || !barcode.isEmpty ? .now : nil
+        let logo = logoToSave
+        let copies = (0..<quantity).map { _ in
+            let figure = Figure(name: draft.name.trimmingCharacters(in: .whitespacesAndNewlines), saga: draft.saga, number: draft.number, size: draft.size, tags: draft.tags.sorted(), box: box)
+            figure.year = draft.year.trimmingCharacters(in: .whitespacesAndNewlines)
+            figure.photoData = photo
+            figure.lastScannedAt = scanDate
+            figure.seriesLogoData = logo
+            figure.stickerDetails = draft.stickerDetails
+            figure.barcode = barcode
+            figure.barcodeDetails = barcodeDetails
+            figure.catalogURL = catalogURL.isEmpty ? nil : catalogURL
+            figure.officialImageData = officialImageData
+            context.insert(figure)
+            return figure
+        }
         do {
             try context.save()
-            savedCount += 1
+            savedCount += copies.count
             resetDraft()
             error = nil
             if next { Task { await openCamera() } } else { completed = true }
         } catch {
-            context.delete(figure)
+            for figure in copies { context.delete(figure) }
             self.error = "Couldn't save. Your scan is still here. \(error.localizedDescription)"
         }
     }

@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-12-07 · Save multiple copies from one scan
+
+- Set a quantity of 1 to 99 before saving a figure. PopBox saves each copy as a separate figure in the selected box.
+
 ## 2026-11-22 · Rotate saved front photos
 
 - **Rotate Photo** below a saved figure’s front image turns it 90 degrees clockwise with each tap and updates the preview immediately.
