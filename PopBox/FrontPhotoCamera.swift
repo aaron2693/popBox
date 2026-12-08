@@ -163,6 +163,7 @@ final class CameraViewController: UIViewController {
     private let capture = CameraFrameCapture()
     private lazy var preview = AVCaptureVideoPreviewLayer(session: capture.session)
     private var lastRequest: Int
+    private var focusIndicator: UIView?
     var onImage: ((UIImage) -> Void)?
     var onError: (() -> Void)?
 
@@ -178,6 +179,7 @@ final class CameraViewController: UIViewController {
         view.backgroundColor = .black
         preview.videoGravity = .resizeAspectFill
         view.layer.addSublayer(preview)
+        view.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(focusAtTap(_:))))
         capture.start { [weak self] started in
             guard let self else { return }
             if started { self.updatePreviewRotation() }
@@ -189,6 +191,28 @@ final class CameraViewController: UIViewController {
         super.viewDidLayoutSubviews()
         preview.frame = view.bounds
         updatePreviewRotation()
+    }
+
+    @objc private func focusAtTap(_ gesture: UITapGestureRecognizer) {
+        guard gesture.state == .ended, preview.connection?.isEnabled == true else { return }
+        let point = gesture.location(in: view)
+        let cameraPoint = preview.captureDevicePointConverted(fromLayerPoint: point)
+        capture.focus(at: cameraPoint)
+
+        focusIndicator?.removeFromSuperview()
+        let indicator = UIView(frame: CGRect(x: 0, y: 0, width: 58, height: 58))
+        indicator.center = point
+        indicator.isUserInteractionEnabled = false
+        indicator.layer.borderWidth = 2
+        indicator.layer.borderColor = UIColor.systemYellow.cgColor
+        indicator.layer.cornerRadius = 8
+        view.addSubview(indicator)
+        focusIndicator = indicator
+        UIView.animate(withDuration: 0.25, delay: 0.65, options: [.beginFromCurrentState]) {
+            indicator.alpha = 0
+        } completion: { _ in
+            indicator.removeFromSuperview()
+        }
     }
 
     private func updatePreviewRotation() {
@@ -230,6 +254,8 @@ private final class CameraFrameCapture: NSObject, AVCaptureVideoDataOutputSample
     private let queue = DispatchQueue(label: "com.popbox.front-camera", qos: .userInitiated)
     private let output = AVCaptureVideoDataOutput()
     private let imageContext = CIContext()
+    private var cameraDevice: AVCaptureDevice?
+    private var focusRequestedAt: TimeInterval?
     private var pending: (id: UUID, viewport: CGSize, guide: CGRect, completion: (CGImage?) -> Void)?
 
     func start(completion: @escaping (Bool) -> Void) {
@@ -247,6 +273,7 @@ private final class CameraFrameCapture: NSObject, AVCaptureVideoDataOutputSample
                 self.session.sessionPreset = .high
             }
             self.session.addInput(input)
+            self.cameraDevice = device
             self.session.addOutput(self.output)
             self.output.alwaysDiscardsLateVideoFrames = true
             self.output.setSampleBufferDelegate(self, queue: self.queue)
@@ -257,6 +284,32 @@ private final class CameraFrameCapture: NSObject, AVCaptureVideoDataOutputSample
             self.session.startRunning()
             let running = self.session.isRunning
             DispatchQueue.main.async { completion(running) }
+        }
+    }
+
+    func focus(at point: CGPoint) {
+        queue.async {
+            guard self.session.isRunning, let device = self.cameraDevice,
+                  (0...1).contains(point.x), (0...1).contains(point.y) else { return }
+            do {
+                try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
+                if device.isFocusPointOfInterestSupported, device.isFocusModeSupported(.continuousAutoFocus) {
+                    device.focusPointOfInterest = point
+                    device.focusMode = .continuousAutoFocus
+                    self.focusRequestedAt = ProcessInfo.processInfo.systemUptime
+                } else if device.isFocusPointOfInterestSupported, device.isFocusModeSupported(.autoFocus) {
+                    device.focusPointOfInterest = point
+                    device.focusMode = .autoFocus
+                    self.focusRequestedAt = ProcessInfo.processInfo.systemUptime
+                }
+                if device.isExposurePointOfInterestSupported, device.isExposureModeSupported(.continuousAutoExposure) {
+                    device.exposurePointOfInterest = point
+                    device.exposureMode = .continuousAutoExposure
+                }
+            } catch {
+                // Leave the device's current automatic settings in place.
+            }
         }
     }
 
@@ -281,6 +334,10 @@ private final class CameraFrameCapture: NSObject, AVCaptureVideoDataOutputSample
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let pending, let buffer = CMSampleBufferGetImageBuffer(sample) else { return }
+        if let focusRequestedAt {
+            let elapsed = ProcessInfo.processInfo.systemUptime - focusRequestedAt
+            if elapsed < 0.15 || (elapsed < 0.7 && cameraDevice?.isAdjustingFocus == true) { return }
+        }
         let image = CIImage(cvPixelBuffer: buffer)
         // A frame queued during an orientation change can still have the old dimensions.
         guard (connection.videoRotationAngle == 90 || connection.videoRotationAngle == 270)

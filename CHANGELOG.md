@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-12-07 · Tap to focus
+
+- Tap the live camera preview to set the focus point and, where supported, exposure. A yellow outline marks the selected point.
+
 ## 2026-12-07 · Optional scan and sticker cropping
 
 - Crop the captured photo before analyzing it, or use it as taken. Adjust an individual sticker crop during review.

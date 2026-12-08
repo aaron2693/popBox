@@ -835,7 +835,7 @@ struct PackageScanner: View {
                             }.buttonStyle(PopButtonStyle()).disabled(takingFrontPhoto)
                         }
                     }.frame(height: 54).padding(.horizontal)
-                    Text("Fit the frame around the front of the Funko box.")
+                    Text("Fit the frame around the box. Tap the preview to focus.")
                         .font(.caption)
                         .opacity(capturedFront == nil ? 1 : 0)
                         .accessibilityHidden(capturedFront != nil)
