@@ -520,7 +520,7 @@ struct FigureForm: View {
 
 @MainActor final class PhotoCapture: ObservableObject {
     weak var scanner: DataScannerViewController?
-    func process(_ image: UIImage, sealOnly: Bool = false,
+    func process(_ image: UIImage, sealOnly: Bool = false, stickerCrop: Bool = false,
                  customStickerReferences: [StickerSampleReference] = []) async throws -> (PackageRecognition, Data) {
         let maxSide: CGFloat = 3200
         let scale = min(1, maxSide / max(image.size.width, image.size.height))
@@ -556,14 +556,14 @@ struct FigureForm: View {
             result.stickerDetails = StickerRecognition.recognize(
                 observations.compactMap { $0.topCandidates(1).first?.string }
             ).details
-            let sealRegion = sealOnly ? CGRect(x: 0, y: 0, width: 1, height: 1)
+            let sealRegion = (sealOnly || stickerCrop) ? CGRect(x: 0, y: 0, width: 1, height: 1)
                 : CGRect(x: 0.64, y: 0.73, width: 0.36, height: 0.27)
             if let pixels = CGImageSourceCreateWithData(data as CFData, nil),
                let front = CGImageSourceCreateImageAtIndex(pixels, 0, nil) {
                 if let number = Self.readNumberCorner(front) {
                     result.number = number
                 }
-                if !sealOnly {
+                if !sealOnly && !stickerCrop {
                     let header = CGRect(x: 0.34, y: 0, width: 0.46, height: 0.22)
                     let headerLines = Self.readCrop(front, region: header, includeAlternatives: true)
                     if let saga = PackageRecognition.recognizeSagaLogo(headerLines) {
@@ -619,7 +619,7 @@ struct FigureForm: View {
                     }
                 }
                 candidates.append(contentsOf: textCandidates)
-                if !sealOnly {
+                if !sealOnly && !stickerCrop {
                     let signature = SignatureRecognition.possibleStroke(in: front)
                         ?? observations.lazy.compactMap { observation -> StickerCandidate? in
                             guard let text = observation.topCandidates(1).first?.string,
@@ -630,7 +630,7 @@ struct FigureForm: View {
                     if let signature { candidates.insert(signature, at: 0) }
                 }
             }
-            let signature = sealOnly ? nil : candidates.first { $0.label == SignatureRecognition.tag }
+            let signature = (sealOnly || stickerCrop) ? nil : candidates.first { $0.label == SignatureRecognition.tag }
             candidates.removeAll { $0.label == SignatureRecognition.tag }
             result.tags.remove(SignatureRecognition.tag)
             if let signature { result.stickerCandidates.append(signature) }

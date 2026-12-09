@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-12-08 · Detect stickers on saved figures
+
+- Analyze the saved front photo or select one sticker with the crop frame. Review suggestions and apply selected stickers to the figure.
+
 ## 2026-12-08 · Crop and duplicate saved figures
 
 - Crop a saved Funko’s front photo or set the total quantity when editing. Saving creates separate copies in the same box.

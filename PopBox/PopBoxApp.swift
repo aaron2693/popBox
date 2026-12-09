@@ -751,6 +751,9 @@ struct FigureDetail: View {
     @State private var variantsOnly = false
     @State private var customSticker = ""
     @State private var addingSticker = false
+    @State private var selectingStickerCrop = false
+    @State private var pendingStickerScan: SavedStickerScan?
+    @State private var stickerScan: SavedStickerScan?
     @State private var error: String?
     var body: some View {
         if figure.modelContext != nil && !figure.isDeleted {
@@ -840,6 +843,15 @@ struct FigureDetail: View {
                 Button("Add Sticker by Name") { applySticker(customSticker) }
                     .disabled(customSticker.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 Button("Add Sticker with Photo", systemImage: "camera") { addingSticker = true }
+                if let photo = figure.photoData {
+                    Button("Detect Stickers from Front Photo", systemImage: "viewfinder") {
+                        stickerScan = SavedStickerScan(imageData: photo)
+                    }
+                    Button("Select Sticker in Front Photo", systemImage: "crop") {
+                        pendingStickerScan = nil
+                        selectingStickerCrop = true
+                    }
+                }
             }
             Section("Quantity") {
                 Stepper("Total copies: ×\(quantity)", value: $quantity, in: 1...99)
@@ -860,6 +872,24 @@ struct FigureDetail: View {
 
                 }.listRowBackground(PopTheme.card)
             }.popScreen().navigationTitle(figure.name)
+            .sheet(isPresented: $selectingStickerCrop, onDismiss: {
+                stickerScan = pendingStickerScan
+                pendingStickerScan = nil
+            }) {
+                if let photo = figure.photoData {
+                    LogoCropEditor(data: photo, isSticker: true) { crop in
+                        pendingStickerScan = SavedStickerScan(imageData: crop, isCrop: true)
+                    }
+                }
+            }
+            .sheet(item: $stickerScan) { scan in
+                let references = stickerSamples.filter { !$0.isDeleted }.map {
+                    StickerSampleReference(name: $0.name, matchWord: $0.matchWord, imageData: $0.imageData)
+                }
+                SavedStickerReview(scan: scan, references: references) { names in
+                    for name in names { applySticker(name) }
+                }
+            }
             .sheet(isPresented: $addingSticker) {
                 StickerSampleCaptureView(initialName: customSticker, frontPhoto: figure.photoData) { label in
                     applySticker(label)
