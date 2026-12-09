@@ -746,6 +746,8 @@ struct FigureDetail: View {
     @State private var showingCatalog = false
     @State private var startsCatalogWithPhoto = false
     @State private var editingLogo = false
+    @State private var croppingFrontPhoto = false
+    @State private var quantity = 1
     @State private var variantsOnly = false
     @State private var customSticker = ""
     @State private var addingSticker = false
@@ -764,6 +766,7 @@ struct FigureDetail: View {
             if let data = figure.photoData, let image = UIImage(data: data) {
                 Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 300)
                 Button("Rotate Photo", systemImage: "rotate.right", action: rotatePhoto)
+                Button("Crop Front Photo", systemImage: "crop") { croppingFrontPhoto = true }
             }
             Section("Funko Catalog") {
                 if let savedURL = figure.catalogURL, let url = URL(string: savedURL), CatalogFields.isProductPage(url) {
@@ -838,9 +841,13 @@ struct FigureDetail: View {
                     .disabled(customSticker.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 Button("Add Sticker with Photo", systemImage: "camera") { addingSticker = true }
             }
-            Button("Save Changes") {
-                do { try context.save(); dismiss() } catch { self.error = error.localizedDescription }
-            }.buttonStyle(PopButtonStyle()).listRowBackground(Color.clear)
+            Section("Quantity") {
+                Stepper("Total copies: ×\(quantity)", value: $quantity, in: 1...99)
+                Text("Includes this Funko. Additional copies get the same details, photos, and box.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Button("Save Changes", action: saveChanges)
+                .buttonStyle(PopButtonStyle()).listRowBackground(Color.clear)
             Text("Changes are also saved automatically.").font(.caption).foregroundStyle(.secondary)
             Section("Move to Another Box") {
                 Picker("Box", selection: $figure.box) {
@@ -856,6 +863,13 @@ struct FigureDetail: View {
             .sheet(isPresented: $addingSticker) {
                 StickerSampleCaptureView(initialName: customSticker, frontPhoto: figure.photoData) { label in
                     applySticker(label)
+                }
+            }
+            .sheet(isPresented: $croppingFrontPhoto) {
+                if let data = figure.photoData {
+                    LogoCropEditor(data: data, isFrontPhoto: true) { cropped in
+                        figure.photoData = cropped
+                    }
                 }
             }
             .sheet(isPresented: $editingLogo) {
@@ -928,6 +942,33 @@ struct FigureDetail: View {
                     do { try context.save(); dismiss() } catch { context.rollback(); self.error = error.localizedDescription }
                 }
             }
+    }
+
+    private func saveChanges() {
+        guard figure.modelContext != nil, !figure.isDeleted else { return }
+        let additionalCopies = (1..<quantity).map { _ in
+            let copy = Figure(name: figure.name, saga: figure.saga, number: figure.number,
+                              size: figure.size, tags: figure.tags, box: figure.box)
+            copy.year = figure.year
+            copy.lastScannedAt = figure.lastScannedAt
+            copy.photoData = figure.photoData
+            copy.officialImageData = figure.officialImageData
+            copy.seriesLogoData = figure.seriesLogoData
+            copy.stickerDetails = figure.stickerDetails
+            copy.barcodeDetails = figure.barcodeDetails
+            copy.barcode = figure.barcode
+            copy.catalogURL = figure.catalogURL
+            context.insert(copy)
+            return copy
+        }
+        do {
+            try context.save()
+            quantity = 1
+            dismiss()
+        } catch {
+            for copy in additionalCopies { context.delete(copy) }
+            self.error = "Couldn't save the changes. " + error.localizedDescription
+        }
     }
 
     private func rotatePhoto() {

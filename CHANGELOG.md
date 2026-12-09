@@ -1,5 +1,9 @@
 # PopBox Changelog
 
+## 2026-12-08 · Crop and duplicate saved figures
+
+- Crop a saved Funko’s front photo or set the total quantity when editing. Saving creates separate copies in the same box.
+
 ## 2026-12-07 · Tap to focus
 
 - Tap the live camera preview to set the focus point and, where supported, exposure. A yellow outline marks the selected point.
